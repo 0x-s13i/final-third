@@ -6,7 +6,20 @@ Manchester United are bottom with four matches left. You’re Vale, the new No. 
 
 ![The opening free kick](social-preview.jpg)
 
-Use a keyboard and a desktop browser with WebGL 2. You can also save the built HTML and play offline. Audio starts with your first game key. Press **M** at any time to mute or unmute, or use the speaker in the top right. The browser remembers your choice where local storage is available.
+Open the game on a phone or tablet in landscape, or play on a computer with a keyboard. Use a browser with WebGL 2. You can also save the built HTML and play offline. Tap the speaker or press **M** to toggle sound. The browser remembers your choice where local storage is available.
+
+## Playing on a phone
+
+Turn the phone sideways and tap **Kick off** or **Tutorial**. If you still see the rotation prompt, check your screen rotation lock.
+
+1. Move the left stick across the goal to aim and up or down to adjust height. A small movement gives finer control.
+2. Hold **Shoot** with your right thumb. You can keep aiming while you charge. Release when the meter reaches green.
+3. To add curl, flick the stick left or right after release. If you’re already aiming in that direction, centre the stick first. Hold longer for a stronger bend. Leave it alone for a straight shot.
+4. Tap **Next** to continue. After a shot, **Replay** and any remaining **Retry** appear on the left.
+
+For crosses and corners, move left or right to choose a runner, up for a header or down for a volley. Hold **Cross** and release in green, then charge the finish as the ball arrives. If you meet a marker, tap the main button **once in each of the two green windows**. On a breakaway, use **‹ Cut** or **Cut ›** above the stick to change direction.
+
+Tap **Table** below the score for the standings. The pause button opens practice, the tutorial, difficulty, Cup mode and full screen where available. Tap **Play season** or **Play cup** to leave training. Turning the phone upright during a charge pauses play. Turn it sideways again, resume and hold the button to continue charging.
 
 ## The Great Escape
 
@@ -143,6 +156,8 @@ The browser tests use Puppeteer Core and an installed Chromium browser. Set CHRO
 CHROME_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:cup
 ```
 
+Run **npm run test:mobile** with the same CHROME_PATH for the touch controls. It uses emulated phones in Chromium with independent touches, portrait and landscape changes, a guided goal, a full match, a corner duel, an interrupted charge and a reload.
+
 Run **npm run test:campaign** to play through all four matches on Pro with keyboard input. It checks both outcomes of the final free kick, the table, saved match reports, switching competitions and migration of existing Cup saves. The unit tests also cover all 1,296 combinations of scores across the four matches.
 
 Run **npm run test:tutorial** with the same CHROME_PATH to check the first visit, overlapping keys, exits, reloading during the lesson and blocked browser storage.
@@ -179,7 +194,9 @@ The game needs no API keys or backend. To build for a different site, set `SITE_
 | src/stadiumGrass.js | Embedded grass texture |
 | src/objects.js | Ball, goal frames, moving nets and contact shadows |
 | src/sound.js | Synthesized stadium ambience and effects |
-| src/page.html | Scoreboard, meters and keyboard interface |
+| src/page.html | Scoreboard, meters, thumb controls and keyboard interface |
+| src/touch.js | Independent pointer capture, stick sensitivity and cancellation |
+| src/mobile.js, src/mobile.css | Phone controls, menu, orientation prompt and landscape layout |
 
 ## Asset credits
 

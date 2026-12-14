@@ -1,3 +1,5 @@
+import {bindTouch} from './touch.js'
+import {mobile,portrait,phoneMenu,installPhone,phoneHud,button} from './mobile.js'
 import {fixtures,newSeason,finishMatch,seasonStatus,TARGET} from './season.js'
 import {seasonPanel,matchStakes} from './campaign.js'
 import {createView} from './render.js'
@@ -25,6 +27,7 @@ let match=survival?career.season:career.cup,practice=-1,seed=0,s,cam=0,menu=fals
 career.cup.retries??=1
 let otherMatch=null
 let suspendedMatch=null,lessonReturn=null,welcome=false
+let touch
 const held=new Map()
 const arrow=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown']
 const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','KeyK','KeyB','Escape',...types.map((_,i)=>'Digit'+(i+1))]
@@ -40,6 +43,11 @@ function dress(){
 }
 const homeNow=()=>match.home+Number(!isPractice()&&s.counted&&s.r?.type==='Goal')
 function hint(keys,desc){
+  if(mobile&&post){
+    if(post.table&&keys==='B')return ''
+    const code=keys==='Esc'?'Escape':keys.length===1?'Key'+keys:keys
+    return button(code,desc)
+  }
   const caps=keys.split(' ').map(key=>{
     let direction='←→↑↓'.includes(key)
     let code=direction?arrow['→←↑↓'.indexOf(key)]:key==='Space'?'Space':key==='Enter'?'Enter':key==='Esc'?'Escape':'Key'+key
@@ -84,6 +92,7 @@ function startLesson(){
   refresh()
 }
 function finishLesson(restoreMenu=true){
+  touch?.reset()
   const previous=lessonReturn
   s=previous.s;practice=previous.practice;seed=previous.seed;cam=previous.cam
   lessonReturn=null
@@ -133,7 +142,7 @@ function lessonAim(){
   aim.x=target.x
   if(abs(aim.y-target.y)>.17){
     lesson.matchHeight=true
-    coach('Match the height','Hold '+(aim.y>target.y?'↓':'↑')+' to bring the white ring onto the gold target.')
+    coach('Match the height',(mobile?'Move the stick ':'Hold ')+(aim.y>target.y?'↓':'↑')+' to bring the white ring onto the gold target.')
     return
   }
   aim.y=target.y
@@ -149,6 +158,10 @@ function duelHud(){
   const d=s.duel,live=d.status==='playing',won=d.status==='won'
   $('duel').dataset.state=d.status
   text('duelTitle',live?(d.hits?'Break free':'Hold your ground'):won?'You’re free!':'Marked out')
+  if(mobile){
+    $('action').classList.toggle('beat',live&&d.good)
+    $('action').classList.toggle('dormant',!live)
+  }
   text('duelKind',s.pass.loft?'Header':'Volley')
   text('duelStatus',Math.min(2,d.hits+1)+' / 2')
   $('duelTrack').classList.toggle('good',live&&d.good)
@@ -216,6 +229,7 @@ function refresh(){
   $('hints').innerHTML=hints
   $('rightHints').innerHTML=(aim&&c.type===0?hint('T','Tutorial'):'')+((aim||start)?hint('X','Difficulty'):'')+hint('C','Camera')+hint('Esc','Menu')
   if(s.lesson)lessonHud()
+  if(mobile)phoneHud(s,{welcome,practice:pr,retry:canRetry(),lessonReturn})
   styleKeys()
   gauges()
 }
@@ -239,7 +253,11 @@ function gauges(){
   $('sweet').style.width=radius*200+'%'
   $('needle').style.left=round(1000*power)/10+'%'
   $('powerBar').style.width=power*100+'%'
-  if(s.lesson&&clean)coach('Release Space now','This practice meter waits for you. In a match it keeps moving.')
+  if(s.lesson&&clean)coach(mobile?'Release Shoot now':'Release Space now','This practice meter waits for you. In a match it keeps moving.')
+  if(mobile){
+    $('action').classList.toggle('sweet',clean&&charging)
+    text('actCue',charging?(clean?'Release':power>center?'High':'Hold'):s.storedCharge!=null?'Resume':'Hold')
+  }
   $('meter').classList.toggle('hot',power>center+radius)
   $('meter').classList.toggle('good',clean)
   if(cross){
@@ -265,6 +283,7 @@ function endCurl(){
   if(!s.spin)return
   s.spin.open=false
   if(s.lesson)show('tutorial',false)
+  if(mobile&&s.stage==='action')$('steering').classList.add('dormant')
   held.delete('ArrowLeft')
   held.delete('ArrowRight')
   updateCurlHud()
@@ -388,6 +407,7 @@ function next(){
   setup();save()
 }
 function showPost(){
+  touch?.reset()
   show('overlay',true);show('hud',false)
   if(post.table||post.report){
     $('panel').className='campaign'
@@ -453,6 +473,7 @@ function switchCompetition(){
   if(!post)message(survival?'The Great Escape · B for table':'Cup run · K for United')
 }
 function parkCharge(){
+  touch?.reset()
   if(s.charge<0)return
   s.storedCharge=s.charge
   s.charge=-1
@@ -466,6 +487,11 @@ function openMenu(row=isPractice()?1:0){
   paintMenu()
 }
 function paintMenu(){
+  if(mobile){
+    $('panel').className='phoneMenu'
+    $('panel').innerHTML=phoneMenu({survival,practice:isPractice(),sessionLevel,types,sound:soundLabel(),cam})
+    return
+  }
   const mode=survival?'Season':'Cup'
   const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to '+mode.toLowerCase():survival?'League table':'Cup run',...types,'Difficulty',survival?'Switch to Cup':'The Great Escape']
   const stat=(q,name)=>q+' '+name+(q===1?'':'s')
@@ -552,7 +578,7 @@ function inputChange(k,d){
 const map={KeyW:'ArrowUp',KeyS:'ArrowDown',NumpadEnter:'Enter'}
 function soundLabel(){return career.muted?'Sound off':'Sound on'}
 function syncSound(){
-  sound.mute(career.muted||document.hidden)
+  sound.mute(career.muted||document.hidden||portrait())
   text('soundState',soundLabel())
   $('soundSwitch').setAttribute('aria-pressed',String(!career.muted))
   $('soundSwitch').title=career.muted?'Unmute game sound (M)':'Mute game sound (M)'
@@ -580,10 +606,13 @@ for(const [id,action] of [['kickOff',playMatch],['learnKick',startLesson],['cupE
 function down(event){
   if(!view||!allowed.includes(event.code)||event.metaKey||event.ctrlKey||event.altKey)return
   event.preventDefault()
-  let k=map[event.code]||event.code
-  if(event.repeat||held.has(k))return
+  if(event.repeat)return
+  press(map[event.code]||event.code,event.target)
+}
+function press(k,target){
+  if(!view||portrait()||held.has(k))return
   const go=k==='Space'||k==='Enter'
-  if(go&&event.target instanceof HTMLButtonElement){event.target.click();return}
+  if(go&&target instanceof HTMLButtonElement){target.click();return}
   if(k==='KeyM'){$('soundSwitch').blur();toggleSound();return}
   sound.unlock()
   if(k==='KeyF'){
@@ -645,6 +674,7 @@ function down(event){
   }
   if(post){if(go)closePost();return}
   if(menu){
+    if(mobile&&k==='KeyC'){cam=1-cam;s.cam=cam;paintMenu();return}
     if(k==='KeyX'||selected===8&&['ArrowRight','ArrowLeft'].includes(k)){selected=8;difficulty(k==='ArrowLeft'?-1:1);return}
     if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?9:1))%10;paintMenu();sound.play('tick')}
     if(go)pick(selected)
@@ -686,9 +716,9 @@ function down(event){
   }else {inputChange(k,0);gauges()}
   styleKeys()
 }
-function up(event){
+function up(event){release(map[event.code]||event.code)}
+function release(k){
   if(!s)return
-  const k=map[event.code]||event.code
   if(s.lesson){
     if(k===s.lesson.charging)s.lesson.charging=null
     if(k==='ArrowRight')s.lesson.rightDown=false
@@ -700,7 +730,7 @@ function up(event){
       const {center,radius,duration}=timing(s)
       if(s.charge<(center-radius)*duration){
         s.charge=-1;refresh()
-        coach('A little early','Hold Space a bit longer. Let go when the meter turns green.')
+        coach('A little early',mobile?'Hold Shoot a bit longer and release in green.':'Hold Space a bit longer. Let go when the meter turns green.')
         return
       }
       // Keep the demonstration repeatable for any clean release.
@@ -716,7 +746,7 @@ function step(dt){
   if(s.stage==='aim'||s.stage==='setup'){
     for(let [k,time] of held){
       held.set(k,time+dt)
-      if(time>.1)inputChange(k,dt)
+      if(time>.1)inputChange(k,dt*(touch?.rate(k)??1))
     }
     const before=s.total-s.age
     if(!s.lesson)advancePlay(s,dt)
@@ -778,16 +808,18 @@ function frame(now){
   const elapsed=now-prior
   // Limit idle redraws on high-refresh-rate displays without slowing gameplay.
   const idle=!held.size&&(!s.active&&['aim','setup'].includes(s.stage)||s.stage==='result')
-  if(elapsed>=(idle?22:0)&&!document.hidden&&!menu&&!post){
+  if(elapsed>=(idle?22:0)&&!document.hidden&&!menu&&!post&&!portrait()){
     const dt=clamp(elapsed*.001,0,.074);prior=now
     if(!welcome)step(dt)
+    touch?.sync()
     view.draw(s,dt)
-  }else if(menu||post)prior=now
+  }else if(menu||post||portrait())prior=now
   requestAnimationFrame(frame)
 }
 window.addEventListener('keydown',down)
 window.addEventListener('keyup',up)
-window.addEventListener('blur',()=>{
+function interrupt(){
+  touch?.reset()
   held.clear()
   if(!s)return
   if(s.lesson){
@@ -798,11 +830,31 @@ window.addEventListener('blur',()=>{
   if(!menu&&!post&&(s.spin?.open||s.stage==='serve'||s.stage==='duel'||s.active&&['aim','setup'].includes(s.stage)))openMenu()
   parkCharge()
   styleKeys()
+}
+window.addEventListener('blur',interrupt)
+document.addEventListener('visibilitychange',()=>{
+  if(mobile&&document.hidden)interrupt()
+  syncSound()
+  prior=performance.now()
 })
-document.addEventListener('visibilitychange',()=>{sound.mute(career.muted||document.hidden);prior=performance.now()})
+if(mobile){
+  // Some mobile browsers only grant media activation at the end of a tap.
+  window.addEventListener('pointerup',()=>sound.unlock(),{once:true})
+  touch=bindTouch({press,release,cancel:interrupt,state:()=>({
+    stage:s?.stage,type:s?.c.type,spin:!!s?.spin?.open&&!s.replay,
+    lesson:s?.lesson?.step||0,duel:s?.duel?.status==='playing',
+    blocked:!s||welcome||menu||!!post||portrait()
+  })})
+  installPhone(press,upright=>{
+    if(upright)interrupt()
+    syncSound()
+    prior=performance.now()
+  })
+  document.addEventListener('fullscreenchange',()=>{if(menu)paintMenu()})
+}
 window.addEventListener('pagehide',e=>{if(!e.persisted)sound.destroy()})
 function boot(){
-  view=createView();syncSound();loadMatch()
+  view=createView(mobile);syncSound();loadMatch()
   if(survival&&!career.seasonIntroduced&&!post){
     // Even returning Cup players get the story once. A reload always
     // bypasses onboarding, including when the browser blocks storage.

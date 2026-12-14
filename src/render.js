@@ -65,19 +65,19 @@ function cornerDuel(s,pp,p){
   const focus=point(centre.x,.525+.018*shake,centre.z)
   return {attack,defend,cam,focus,mark}
 }
-export function createView(){
+export function createView(mobile=false){
   const canvas=document.getElementById('field'),aids=document.getElementById('aids'),g=aids.getContext('2d')
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,innerWidth/innerHeight,.07,300)
-  const compose=lensPass(renderer,camera)
-  const ground=createStadium(scene,renderer)
+  const compose=lensPass(renderer,camera,mobile)
+  const ground=createStadium(scene,renderer,mobile)
   const net=makeGoal(scene);makeGoal(scene,true)
   const ball=football(scene),shadow=blob(scene,.45)
   let opponent
   function person(role,number,name,variant){
-    let o=createPlayer({role,number,name,variant})
+    let o=createPlayer({role,number,name,variant,mobile})
     scene.add(o.root)
     o.shadow=blob(scene,role==='keeper'?1.34:1.13)
     o.at=(p,ang,prefs={})=>{
@@ -99,9 +99,12 @@ export function createView(){
   const defense=[4,8,5,3,6,11,15,22].map((n,i)=>person('defender',n,['RIOS','ADAMS','CARR','LEE','YOUNG','DEAN','REIS','WILSON'][i],i===0?12:i===1?11:(i+1)%7))
   const keeper=person('keeper',1,'SANTOS',6)
   let clock=0,w,h,dpr
+  // Render the aiming reticle and guides separately at up to 2× scale.
+  // Limit only the 3D buffer on high-density phone screens.
+  const pixels=mobile?980000:2680000
   function resize(){
     w=innerWidth;h=innerHeight;dpr=min(2,devicePixelRatio)
-    renderer.setPixelRatio(min(dpr,Math.sqrt(2680000/(w*h))))
+    renderer.setPixelRatio(min(dpr,Math.sqrt(pixels/(w*h))))
     renderer.setSize(w,h,false)
     camera.aspect=w/h
     aids.width=Math.round(w*dpr);aids.height=Math.round(h*dpr);g.setTransform(dpr,0,0,dpr,0,0)
@@ -216,10 +219,23 @@ export function createView(){
     }
     if(duel){cam=duel.cam;focus=duel.focus;camFov=34.5}
     let ratio=Math.max(1,(duel?.8:1.3)/camera.aspect)
+    // Widen slightly as the pass arrives so a high cross clears the
+    // scoreboard and both wings stay visible on narrower phones.
+    const receiving=mobile&&c.pass&&!side&&!duel&&!s.loss&&!s.replay&&t<0?
+      ease((progress-.66)/.24)*ease(-t/s.wind):0
+    ratio+=receiving*max(.19,2.03/camera.aspect-1)
     camera.fov=2*Math.atan(Math.tan(camFov*PI/360)*ratio)*180/PI
     camera.position.copy(cam)
     camera.lookAt(v(focus))
-    camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    if(mobile){
+      // Move away from the kicking thumb on both corners. Keep the ball
+      // above the power meter through the camera push-in at boot contact.
+      const offX=c.type===5&&!duel?c.s*.106*h*(1-ease(progress)):0
+      const run=s.shot&&!s.replay&&s.stage==='action'?ease(1+t/s.wind)*(1-follow):0
+      const offY=h*((side ? .044 : .066)*run-(pass?.loft ? .115 : .025)*receiving)
+      camera.setViewOffset(w,h,offX,offY,w,h)
+    }else camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
   }
   function screen(p){
     let vec=v(p).project(camera)

@@ -2,9 +2,12 @@ import * as T from 'three'
 
 // Lens pass. The depth test keeps the pitch, goal and players in sharp focus
 // while softening spectators farther back. HUD and aiming aids bypass this pass.
-export function lensPass(renderer,camera){
+export function lensPass(renderer,camera,mobile=false){
   const stage=new T.Scene(),orth=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:Math.min(4,renderer.capabilities.maxSamples)})
+  // A single-sample depth texture avoids a large multisample resolve on
+  // phone GPUs. Keep the same blur radius and glow with half as many taps.
+  const taps=mobile?6:12
+  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:mobile?0:Math.min(4,renderer.capabilities.maxSamples)})
   const uniforms={picture:{value:target.texture},zMap:{value:target.depthTexture},resolution:{value:new T.Vector2()},range:{value:18},clip:{value:new T.Vector2(camera.near,camera.far)},speed:{value:0}}
   const mat=new T.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,
@@ -29,14 +32,14 @@ export function lensPass(renderer,camera){
           vec3 sum=original;
           vec2 off=vec2(0.,1.);
           mat2 rot=mat2(-.7374,-.67549,.67549,-.7374);
-          for(int i=1;i<=12;i++){
+          for(int i=1;i<=${taps};i++){
             off=rot*off;
-            vec2 stepUV=off*sqrt(float(i)/12.)*size/resolution;
+            vec2 stepUV=off*sqrt(float(i)/${taps}.)*size/resolution;
             vec3 tap=texture2D(picture,tex+stepUV).rgb;
             sum+=tap;
             halo+=max(vec3(0.),tap-.66);
           }
-          col=sum/13.+halo*.041;
+          col=sum/${taps+1}.+halo*${mobile?.082:.041};
         }
         // Split tone, protect the white goal, keep the darkest kit folds visible.
         float lum=dot(col,vec3(.213,.715,.072));

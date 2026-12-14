@@ -1,0 +1,206 @@
+/* Mobile match surface. Coordinates and thumb travel are in CSS pixels. */
+html:not(.touch) .phone{display:none!important}
+html.touch{
+  --left:max(2.4vw,env(safe-area-inset-left,0px));
+  --right:max(2.4vw,env(safe-area-inset-right,0px));
+  --top:max(2.6dvh,env(safe-area-inset-top,0px));
+  --bottom:max(3dvh,env(safe-area-inset-bottom,0px));
+  --pad:var(--left);
+  --u:clamp(11px,3.08dvh,17px);
+  --stick:clamp(94px,min(17vw,32dvh),166px);
+  --disc:clamp(78px,min(14vw,25dvh),138px);
+  --panel:#061224ed;
+  overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;
+}
+.touch body{position:fixed;inset:0;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.touch #hud{padding:var(--top) var(--right) 0 var(--left);touch-action:none}
+.touch button,.touch [data-code]{cursor:pointer;pointer-events:auto;touch-action:manipulation}
+.touch button{appearance:none;-webkit-appearance:none;color:white;font:inherit;border:1px solid #ffffff50;border-radius:8px;background:var(--panel);min-height:40px}
+.touch button:active,.touch button.pressed{border-color:#efffb8;background:#243550}
+.touch #rotate{z-index:120;background:radial-gradient(ellipse at 40% 0,#1b3650,#061021 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1.15em;pointer-events:auto}
+#rotate .wordmark{font-size:clamp(23px,7vw,42px);position:absolute;top:11%}
+#rotate svg{width:min(41vw,24vh);margin-bottom:2.5vh}
+#rotate h1{font-size:min(11vw,6vh)}
+#rotate p{margin:0;font-size:min(4.4vw,2.6vh);font-weight:500;color:#d4e3fb}
+.touch #footer,.touch header .wordmark,.touch header kbd,.touch #soundState,.touch #welcome kbd,.touch #lessonSkip kbd,.touch .league{display:none}
+/* Score, context and utilities stay above the goal. */
+.touch .score{height:2.65em;font-size:clamp(10px,1.39vw,16px);overflow:hidden}
+.touch .score .club{width:5em;gap:.4em}
+.touch .score svg{width:1.18em}
+.touch #survival{width:fit-content;margin-top:0;padding:5px 0 3px;font-size:clamp(11px,2.9dvh,15px);min-height:40px;touch-action:manipulation}
+.touch #survival>div:first-child{gap:.66em;padding:.4em .7em}
+.touch #survival .tableKey{font-size:1em;padding-left:.66em;color:white}
+.touch .tableKey:after{content:" ›";color:var(--green)}
+.touch #stakes{margin-top:2px;font-size:.96em;padding:.32em .65em}
+.touch #tools{display:flex;gap:6px;align-items:center}
+.touch #tools button{display:grid;place-items:center;color:#fff;width:clamp(41px,10.6dvh,50px);aspect-ratio:1;padding:0;margin:0;border:1px solid #ffffff45;box-shadow:0 1px 8px #0003}
+.touch #tools svg{width:53%;height:auto}
+.touch #tools .tool svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.touch #tools #soundSwitch svg{width:58%}
+.touch #cupExit{margin-top:6px;min-height:37px;padding:0 1.12em;font-size:1.04em}
+.touch #mode,.touch #clock{top:var(--top);height:3em;background:var(--panel)}
+.touch #mode{bottom:auto;left:auto;right:calc(50% - 1.7em);padding:0 .7em 0 .95em;border-radius:6px 0 0 6px;display:flex;align-items:center}
+.touch #mode .title{font-size:1.65em;line-height:1}
+.touch #mode .matchline{margin:0}
+.touch #mode .small{position:absolute;top:calc(100% + .4em);right:-1em;gap:.6em;white-space:nowrap;font-size:.83em;background:#071122cc;padding:.38em .54em;border-radius:3px;letter-spacing:.08em}
+.touch #mode .small:before,.touch #mode #distance,.touch #clockCaption{display:none}
+.touch #clock{left:calc(50% + 1.7em);transform:none;min-width:0;padding:0 .85em 0 .4em;display:flex;align-items:center;border-radius:0 6px 6px 0;box-shadow:none}
+.touch .clockFace{gap:.37em;color:var(--green)}
+.touch #seconds{font-size:1.6em}
+.touch #hud:has(#clock[hidden]) #mode{right:50%;transform:translateX(50%);border-radius:6px}
+.touch #hud:has(#clock[hidden]) #mode .small{right:50%;transform:translateX(50%)}
+.touch #hud.guided #mode,.touch #hud.intro #mode,.touch #hud.inFlight #mode{display:none}
+.touch #toast{z-index:5;top:24%;text-align:center;pointer-events:none}
+.touch #replay{top:var(--top)}
+/* Sticks remain captured when the game advances between phases. */
+.touch #steering,.touch #action,.touch #extraActions{
+  position:absolute;bottom:calc(var(--bottom) + 3.2dvh);
+  touch-action:none;user-select:none;-webkit-touch-callout:none;
+}
+.touch #steering{left:calc(var(--left) + 2.55vw);width:var(--stick)}
+.touch .dormant{visibility:hidden}
+.touch #stick{
+  position:relative;aspect-ratio:1;pointer-events:auto;touch-action:none;
+  border-radius:50%;border:1.5px solid #ffffffa3;
+  background:radial-gradient(circle,#08142a33 0 43%,#07132270 44% 100%);
+  box-shadow:0 3px 18px #020c1a38,inset 0 0 0 4px #06132230
+}
+#stick svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#nub{position:absolute;top:27%;left:27%;width:46%;height:46%;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 10px #04091a66,inset 0 -3px 0 #8296ad50;background:linear-gradient(150deg,#f9ffffe0,#e7f0ffd4);pointer-events:none;transition:transform .11s ease-out}
+#stick.pressed #nub{background:var(--green);border-color:#f3ffd2;transition:none}
+#stick.pressed svg,.inFlight #stick svg{stroke:var(--green)}
+#stickCue{position:absolute;top:calc(100% + 4px);width:100%;text-align:center;font-size:.88em;text-transform:uppercase;letter-spacing:.16em}
+.touch #action{
+  right:calc(var(--right) + 3.6vw);bottom:calc(var(--bottom) + 5dvh);
+  border-radius:50%;border:2px solid #efffaf;
+  width:var(--disc);height:var(--disc);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:0;background:var(--green);color:var(--navy);text-shadow:none;touch-action:none;
+  box-shadow:inset 0 -4px #9ec528,0 0 0 4px #00142b80,0 0 0 5px #fff9,0 5px 19px #06111e66
+}
+#action>*{pointer-events:none}
+#actLabel{font:italic 800 calc(var(--disc)*.235)/1 Match;text-transform:uppercase;letter-spacing:-.02em}
+#actCue{font:700 max(10px,calc(var(--disc)*.108))/1.1 Barlow;text-transform:uppercase;letter-spacing:.09em}
+.touch #action.pressed{background:#efffc4;box-shadow:inset 0 4px #94af5766,0 0 0 4px #07142680,0 0 0 6px #fff}
+.touch #action.beat,.touch #action.sweet{box-shadow:0 0 0 5px #bdff16,0 0 25px 7px #aeff28;background:white}
+.touch #action.tap:not(.beat){background:var(--green)}
+.touch #cuts{position:absolute;bottom:calc(100% + 9px);display:flex;gap:5px;width:100%;justify-content:center}
+.touch #cuts button{flex:1;min-width:53px;padding:0 4px;font-size:max(12px,1em);touch-action:none;white-space:nowrap}
+.touch #cuts button.pressed{background:var(--green);color:#081524}
+.touch #extraActions{left:calc(var(--left) + 2.55vw);display:grid;gap:7px;width:var(--stick)}
+.touch #extraActions button{font-size:1.1em}
+.touch #retryTouch{border-color:#d1ff47a8}
+/* The ball stays above the meter on a low, wide phone screen. */
+.touch #meter,.touch #flightCurl,.touch #duel,.touch #servePrompt{
+  position:absolute;left:50%;right:auto;transform:translateX(-50%);
+  bottom:var(--bottom);width:min(39vw,360px);min-width:0;
+}
+.touch #meter{gap:.34em;padding:.47em 1.13em .77em;background:#071122d6;border-radius:6px}
+.touch #meter .gaugeHead{font-size:clamp(10px,2.72dvh,15px);line-height:1.12}
+.touch #powerNum{font-size:1.4em}
+.touch #meter .track{height:.88em}
+.touch #targetPanel{top:calc(var(--top) + clamp(41px,10.6dvh,50px) + 5px);bottom:auto;right:var(--right);display:grid;gap:3px;padding:.46em .75em .58em;background:var(--panel);border-radius:5px}
+.touch #targetPanel:after{content:"↑ Head   ↓ Volley";font-size:.95em;color:#dbe8fc}
+.touch #targetPanel .num{font-size:1.38em}
+.touch #servePrompt{background:#071122d9;font-size:1.12em;padding:.74em 1em;text-align:center;border-radius:6px}
+.touch #result{left:50%;right:auto;width:42vw;bottom:calc(var(--bottom) + 5dvh);transform:translateX(-50%);animation:none}
+.touch #result .title{font-size:min(7vw,13dvh);line-height:.98}
+.touch #summary{font-size:clamp(10px,2.8dvh,15px);letter-spacing:.07em;line-height:1.22}
+.touch #duel{font-size:clamp(10px,2.65dvh,14px)}
+.touch #duelTitle{font-size:1.8em}
+.touch #duelPlay .row{font-size:1.05em}
+.touch #flightCurl{font-size:max(12px,1em)}
+.touch #flightCurl .caption{font-size:.9em}
+/* Briefings, coaching and match navigation are touch targets as well. */
+.touch #welcome{width:min(44vw,31em);right:var(--right);bottom:var(--bottom);font-size:clamp(11px,3.1dvh,16px);padding:1.15em 1.3em}
+.touch #welcome h2{font-size:2.76em}
+.touch #welcome .caption{font-size:.82em;margin-bottom:.6em}
+.touch #welcome .mission{padding:.66em 0}
+.touch #welcome p{font-size:1.12em;line-height:1.24;margin:.62em 0 .8em}
+.touch #welcome .quickGuide{display:block;margin-top:.85em;font-size:.93em}
+.touch #welcome .actions button{font-size:1.14em}
+.touch #tutorial{width:min(45vw,490px);top:var(--top);left:50%;padding:.66em .92em .7em;font-size:clamp(11px,2.93dvh,15px)}
+.touch .guided .score,.touch #lessonProgress,.touch .guided #tools{display:none}
+.touch #lessonSkip{min-height:32px;font-size:1.05em;padding:0 .85em}
+.touch #lessonTitle{font-size:1.62em;margin:.18em 0 .08em}
+.touch #lessonCopy{line-height:1.18}
+.touch .lessonBadge{font-size:.85em}
+.touch #overlay{padding:var(--top) var(--right) var(--bottom) var(--left);touch-action:pan-y}
+.touch #overlay #panel{width:min(100%,810px);max-height:calc(100dvh - var(--top) - var(--bottom));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:1.1em 1.6em;font-size:clamp(11px,3.1dvh,17px)}
+.touch #panel h1{font-size:2.45em}
+.touch #overlay button{font-size:clamp(12px,3.27dvh,17px);padding:.56em 1.1em;min-height:40px;line-height:1.1;background:#ffffff0a;border-color:#ffffff38}
+.touch #overlay button:active{background:#324960}
+.touch #overlay .bar button:first-child,.touch #overlay .phoneMenu>.row:first-child button{background:var(--green);color:var(--navy)}
+.phoneMenuCols{display:grid;grid-template-columns:1fr 1fr;gap:2em;margin:1.1em 0}
+.touch #panel.phoneMenu .caption{margin-bottom:.57em;font-size:.91em}
+.phoneGrid{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
+.touch #panel .phoneGrid button{padding:.5em}
+.touch #panel .phoneGrid button:last-child:nth-child(odd){grid-column:span 2}
+.phoneTips{border-top:1px solid #fff3;padding-top:.9em;gap:1em;font-weight:500;font-size:1.06em}
+.touch #panel .phoneTips button{font-weight:700}
+.touch #overlay #panel.campaign{font-size:clamp(10px,2.93dvh,16px)}
+.touch #panel.campaign .caption{margin-bottom:.35em;font-size:.9em}
+.touch .campaign .scoreline h2{font-size:1.8em}
+.touch .seasonSummary{padding:.45em .9em;margin:.5em 0 .8em}
+.touch #panel.campaign .cols{margin:.5em 0 .7em}
+.touch .campaign td,.touch .campaign th{padding:.22em .42em}
+.touch .fixture{min-height:2.32em}
+.touch #panel .nextStory{margin:.72em 0;padding:0 .8em}
+.touch #panel .nextStory p{line-height:1.18}
+.touch #panel .bar{padding-top:.72em;gap:.75em;justify-content:center}
+.touch #panel .bar button{flex:1}
+.touch #panel.post{max-width:40em}
+.touch #panel.post .bar,.touch #panel.post .row{margin:1em 0}
+@media(max-height:355px){
+  .touch #welcome{font-size:clamp(10px,3.33dvh,11px);padding:.85em 1.1em}
+  .touch #welcome .mission{padding:.43em 0}
+  .touch #welcome p{margin:.5em 0}
+  .touch #welcome .quickGuide{display:none}
+  .touch #welcome h2{font-size:2.53em}
+  .touch #overlay #panel{padding:.8em 1.3em}
+  .touch .phoneMenuCols{margin:.69em 0;gap:1em}
+  .touch .phoneTips,.touch #panel .bar{padding-top:.54em}
+  .touch #overlay button{min-height:36px}
+  .touch .campaign .seasonSummary,.touch #panel .nextStory{margin:.5em 0}
+  .touch .campaign td,.touch .campaign th{padding:.17em .4em}
+  .touch .fixture{min-height:2.23em}
+  .touch #tutorial{padding:.42em .84em .62em}
+  .touch #lessonTitle{display:none}
+  .touch #lessonCopy{margin:.32em 0 0}
+  .touch #meter{padding-block:.33em .52em}
+  .touch #targetPanel{font-size:.91em}
+}
+@media(max-width:680px){
+  .touch #welcome{width:46vw}
+  .touch #tools{gap:4px}
+  .touch .score{font-size:10px}
+  .touch #stakes{max-width:31vw;font-size:10px}
+  .touch #panel .phoneTips span{font-size:11px}
+  .touch #panel .phoneGrid button{padding:.35em}
+}
+
+/* Browser toolbars can leave less than 300px of height in landscape. */
+.touch #panel.campaign .bar,.touch #panel.post .bar{position:sticky;bottom:0;background:#0a1527;z-index:2}
+@media(max-height:305px){
+  .touch #panel.campaign .mast .caption,.touch #panel.campaign .scoreline span{display:none}
+  .touch #panel.campaign .mast h1,.touch #panel.campaign .scoreline h2{font-size:2em}
+  .touch #panel.campaign .seasonSummary{padding:.27em .8em}
+  .touch #panel .nextStory .caption{display:none}
+  .touch #hud.intro #tools{position:absolute;left:var(--left);top:calc(var(--top) + 76px)}
+  .touch #welcome{max-height:calc(100dvh - var(--top) - var(--bottom));overflow-y:auto;touch-action:pan-y;pointer-events:auto}
+  .touch #welcome .mission{padding:.36em 0}
+  .touch #welcome h2{font-size:2.4em}
+  .touch #welcome .actions{position:sticky;bottom:0;background:#081527}
+  .touch #panel.phoneMenu .phoneTips{padding-top:.38em}
+  .touch #panel.phoneMenu .phoneMenuCols{margin:.39em 0}
+  .touch #meter{padding:.25em .9em .45em}
+  .touch #stickCue{top:100%}
+  .touch #stakes{display:none}
+  .touch #duel{padding:.65em 1em}
+  .touch #duelTitle{font-size:1.48em}
+}
+@media(max-width:600px){
+  .touch .score .club{width:4.2em}
+  .touch .score .club svg{display:none}
+  .touch #clock svg{display:none}
+}

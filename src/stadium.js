@@ -16,7 +16,7 @@ function paint(w,h,fn) {
 
 // The flat field and the small blades share the same world-space turf and paint.
 // Blade roots stay anchored to a repeating patch around the moving camera.
-function pitch(scene) {
+function pitch(scene,mobile) {
   const random=randomGenerator(1735);
   const grain=paint(768,768,(c,w,h)=>{
     const buf=c.createImageData(w,h);
@@ -33,7 +33,7 @@ function pitch(scene) {
       c.beginPath();c.moveTo(x,y);c.lineTo(x+random()*4-2,y+1+random()*6);c.stroke();
     }
   });
-  grain.wrapS=grain.wrapT=T.RepeatWrapping; grain.anisotropy=8;
+  grain.wrapS=grain.wrapT=T.RepeatWrapping; grain.anisotropy=mobile?2:8;
   grain.colorSpace=T.NoColorSpace;
   // Tileable Grass 005 material by ambientCG, CC0. See stadiumGrass.js.
   // The first frame can render while the embedded WebP is decoding.
@@ -41,7 +41,7 @@ function pitch(scene) {
   fallback.needsUpdate=true;
   const textureUniform={value:fallback};
   new T.TextureLoader().load(grassFile,t=>{
-    t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;
+    t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=mobile?2:8;
     textureUniform.value=t;fallback.dispose();
   });
   const surface=(blades=false)=>{
@@ -131,7 +131,9 @@ function pitch(scene) {
   field.position.set(0,0,52.5);field.rotation.x=-Math.PI*.5;
   field.receiveShadow=true;
   scene.add(field);
-  const count=145000;
+  // Keep the turf texture and line work. Most individual blades cover a
+  // fraction of one pixel at phone resolution.
+  const count=mobile?22000:145000;
   const positions=new Float32Array(count*9),normals=new Float32Array(count*9),roots=new Float32Array(count*9);
   for(let i=0;i<count;i++){
     const x=(random()-.5)*12,z=(random()-.5)*12;
@@ -153,7 +155,7 @@ function pitch(scene) {
   scene.add(tuft);
 }
 
-function lighting(scene) {
+function lighting(scene,mobile) {
   scene.background=new T.Color(0x101933);
   scene.fog=new T.FogExp2(0x243651,.0061);
   // Two banks of lamps produce opposing, overlapping soft shadows on the turf.
@@ -161,7 +163,7 @@ function lighting(scene) {
     const light=new T.DirectionalLight(rgb,power);
     light.position.set(x,y,z+13);
     light.target.position.set(0,0,13);
-    light.castShadow=true;
+    light.castShadow=res>0;
     const sh=light.shadow;
     sh.mapSize.set(res,res);
     Object.assign(sh.camera,{near:3,far:94,left:-34,right:34,bottom:-27,top:27});
@@ -170,8 +172,8 @@ function lighting(scene) {
     sh.normalBias=.012;
     scene.add(light,light.target);
   }
-  flood(0xfffaec,2.88,-29,29,17,2048);
-  flood(0xd9edff,2.31,22,24,-31,1536);
+  flood(0xfffaec,2.88,-29,29,17,mobile?1024:2048);
+  flood(0xd9edff,2.31,22,24,-31,mobile?0:1536);
   const fill=new T.DirectionalLight(0xcaddfc,.71);
   fill.position.set(25,7,18);
   const rim=new T.DirectionalLight(0xe0f8ff,.76);
@@ -597,7 +599,7 @@ function supporters(scene,clock,homeDye) {
   return {seat,finish};
 }
 
-function stadiumBowl(scene,clock,homeDye) {
+function stadiumBowl(scene,clock,homeDye,mobile) {
   const fans=supporters(scene,clock,homeDye);
   const rand=randomGenerator(8367);
   const structure=batch(),ads=batch(true),crowd=batch(true,true),effects=batch(true),flashes=batch(true);
@@ -766,7 +768,7 @@ function stadiumBowl(scene,clock,homeDye) {
           const tint=rand()<.35?lum:shades[Math.floor(rand()*shades.length)];
           const offset=d+.2+rand()*.17;
           const sway=rand()<.08?.145:.019+rand()*.046;
-          if(!tier&&row<10&&(i<11||i>27)){
+          if(!tier&&row<(mobile?2:10)&&(i<11||i>27)){
             fans.seat(i,s,offset,lower,redBlock);
           }else crowd.panel(s-size,s+size,offset,lower,offset,upper,grays[Math.floor(rand()*grays.length)],tint,
             [x+.0005,v-.062,x+.062,v-.0004],[sway,rand()*6.28]);
@@ -904,11 +906,11 @@ function flags(scene,clock,homeDye) {
   scene.add(new T.Mesh(g,fabric));
 }
 
-export function createStadium(scene,renderer) {
+export function createStadium(scene,renderer,mobile=false) {
   const clock={value:0},homeDye={value:new T.Vector4(0,0,0,0)};
-  lighting(scene);
-  pitch(scene);
-  const setFixture=stadiumBowl(scene,clock,homeDye);
+  lighting(scene,mobile);
+  pitch(scene,mobile);
+  const setFixture=stadiumBowl(scene,clock,homeDye,mobile);
   flags(scene,clock,homeDye);
   return {update(time,opponent){clock.value=time;setFixture(opponent);}};
 }

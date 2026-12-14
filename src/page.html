@@ -1,11 +1,14 @@
 <!doctype html><html lang="en"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Final Third">
 <title>Final Third — The Great Escape</title>
-<meta name="description" content="Manchester United are bottom. Take five chances per match and find seven points in four games to keep them up. Play in your desktop browser with a keyboard.">
+<meta name="description" content="Manchester United are bottom. Take five chances per match and find seven points in four games to keep them up. Play on your phone in landscape or with a keyboard on desktop.">
 <meta name="theme-color" content="#071122">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Final Third — The Great Escape">
-<meta property="og:description" content="Manchester United. Four games left. Can you earn seven points and escape relegation? Play on desktop with a keyboard.">
+<meta property="og:description" content="Manchester United. Four games left. Can you earn seven points and escape relegation? Play on mobile or desktop.">
 <meta property="og:image" content="SHARE_IMAGE">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -292,8 +295,17 @@ h2{font-size:1.72em}
   .fixture{min-height:2.4em}
   #panel.campaign .wordmark{display:none}
 }
+MOBILE_CSS
 </style>
 </head><body>
+<section id="rotate" class="phone full" hidden>
+<div class="wordmark">Final&nbsp;<em>Third</em></div>
+<svg viewBox="0 0 152 142" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g transform="rotate(38 76 71)" stroke-width="4"><rect x="49" y="24" width="54" height="94" rx="9"/><path d="M69 32H83M70 109H82"/></g>
+  <g stroke="var(--green)" stroke-width="5"><path d="M21 58A59 59 0 0 1 74 13M59 4L75 13L63 28M131 84A59 59 0 0 1 78 129M93 138L77 129L89 114"/></g>
+</svg>
+<h1>Turn your phone</h1><p id="turnCopy">Play in landscape with both thumbs.</p>
+</section>
 <div class="full" id="loading"><div class="wordmark">Final&nbsp;<em>Third</em></div><span id="loadText" class="caption">Preparing the pitch</span></div>
 <canvas id="field"></canvas><div id="shade"></div><canvas id="aids"></canvas>
 <div id="hud">
@@ -314,10 +326,17 @@ h2{font-size:1.72em}
 </div>
 <div>
 <div class="wordmark"><svg viewBox="0 0 38 29"><path fill="#d1ff47" d="M9 1H38L35 8H6ZM5 11H28L25 18H2ZM1 21H16L13 28H0Z"/></svg>Final&nbsp;<em>Third</em></div>
+<div id="tools">
+<button type="button" id="cameraTouch" class="phone tool" data-code="KeyC" aria-label="Change camera">
+<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10 6-3.5v11l-6-3.5"/></svg>
+</button>
 <button type="button" id="soundSwitch" aria-label="Game sound" aria-pressed="true" aria-keyshortcuts="M">
 <kbd>M</kbd><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path class="waves" d="M16 9Q19 12 16 15M19 5.5Q25 12 19 18.5"/><path class="cross" d="M16 9L22 15M22 9L16 15"/></svg>
 <span id="soundState" aria-live="polite">Sound on</span>
 </button>
+<button type="button" id="pauseTouch" class="phone tool" data-code="Escape" aria-label="Pause and open match menu">
+<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" style="stroke-width:4"/></svg>
+</button></div>
 </div>
 </header>
 <section id="welcome" aria-labelledby="kickOffTitle" hidden>
@@ -349,7 +368,7 @@ h2{font-size:1.72em}
 <h2 id="duelTitle" aria-live="polite"></h2>
 <div id="duelPlay">
 <div id="duelTrack"><div id="duelSweet"></div><div id="duelCursor"></div></div>
-<div class="row">Tap <kbd>SPACE</kbd> or <kbd>ENTER</kbd> in green <span id="duelCue"></span></div>
+<div class="row"><span id="duelInstruction">Tap <kbd>SPACE</kbd> or <kbd>ENTER</kbd> in green</span> <span id="duelCue"></span></div>
 </div>
 <div id="duelFeedback"></div>
 </section>
@@ -372,6 +391,24 @@ h2{font-size:1.72em}
 <kbd class="arrow" id="flightCurlRight" aria-label="Right arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12H21m-7-7 7 7-7 7"/></svg></kbd>
 </div>
 <div id="flightCurlTime"></div>
+</div>
+<div id="touchControls" class="phone" hidden>
+  <div id="steering">
+    <div id="stick" role="group" aria-label="Aim joystick">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M45 12l5-5 5 5 M45 88l5 5 5-5 M12 45l-5 5 5 5 M88 45l5 5-5 5"/>
+      </svg>
+      <div id="nub"></div>
+    </div>
+    <div id="stickCue">Aim</div>
+    <div id="cuts" hidden><button id="cutL" type="button" aria-label="Cut left">‹ Cut</button><button id="cutR" type="button" aria-label="Cut right">Cut ›</button></div>
+  </div>
+  <button id="action" type="button"><span id="actLabel">Shoot</span><span id="actCue">Hold</span></button>
+  <div id="extraActions">
+    <button id="retryTouch" data-code="KeyR" type="button">Retry</button>
+    <button id="replayTouch" data-code="KeyV" type="button">Replay</button>
+  </div>
+  <div id="servePrompt" hidden></div>
 </div>
 <footer id="footer"><div class="bar" id="hints"></div><div class="bar" id="rightHints"></div></footer>
 </div>

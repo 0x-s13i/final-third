@@ -172,8 +172,12 @@ function paintKit(c,team,role,name,number){
   rect(0,1010,1024,14,'#fff')
 }
 
-export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,variant=0}={}){
+export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,variant=0,mobile=false}={}){
   const keeper=role==='keeper', striker=role==='attacker'
+  // On phones keep the same anatomy, skeleton and every clothing seam,
+  // reducing only the subdivisions between them. The foreground striker
+  // retains a denser silhouette and a full-resolution kit.
+  const lead=striker&&number===10
   const id=abs(Math.round(variant))%64
   const [primary,shade,dark,trim,ink,shorts,socks]=colors[role]
   // The two markers often share the foreground with their opposite numbers.
@@ -211,6 +215,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
   const tint=new T.Color()
   // Rows describe elliptical cross sections [height, half width, half depth, depth offset, horizontal offset, ambient multiplier].
   function shell(n,rows,paint,bone,uv=null,adjust=null){
+    if(mobile&&n>10)n=max(8,4*Math.round(n*(lead?.62:.45)/4))
     const base=positions.length/3
     for(let j=0;j<rows.length;j++){
       const [height,w,d=w,dz=0,dx=0,ao=1]=rows[j], start=positions.length/3
@@ -258,6 +263,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
   const jerseyBind=y=>[hips,trunk,smooth((y-.98)/.19)]
   const jerseyUV=(u,y)=>[u,1-(6+565*(1.536-y)/.594)/1024]
   function refine(rows,samples){
+    if(mobile)samples=lead?2:1
     const out=[]
     for(let i=0;i<rows.length-1;i++){
       const a=rows[i],b=rows[i+1]
@@ -404,7 +410,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     const y=edge+start*smooth(q/.46)+rise+.003*r*sin(7*a+q*3)-.009*neck*(1-shell)
     return {x,y,z,shade:(.56+.46*shell+.16*ridge+.14*frizz+.23*t)*(.82+.29*random()),a}
   }
-  const rings=Array.from({length:striker?40:25},(_,i)=>[i*.001,.001])
+  const rings=Array.from({length:mobile?14:striker?40:25},(_,i)=>[i*.001,.001])
   shell(striker?92:60,rings,hair,head,null,(p,a,u,j)=>{
     const q=j/(rings.length-1),h=haircut(u,q)
     p.x=h.x;p.y=h.y;p.z=h.z;p.m=h.shade
@@ -422,7 +428,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
 
   })
   // Individual broken-up locks provide a natural silhouette at the edges.
-  const locks=style===3?(striker?190:132):0
+  const locks=style===3?(mobile?52:striker?190:132):0
   for(let n=0;n<locks;n++){
     const u=repeat(.61803399*n),q=.4+.53*random(),h=haircut(u,q)
     const rad=.007+.004*random()
@@ -582,11 +588,12 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     normals.setXYZ(a,N.x,N.y,N.z);normals.setXYZ(b,N.x,N.y,N.z)
   }
   // Repaint in place when changing teams so an entire season still uses
-  // one skinned mesh and a single 1K texture per visible player.
+  // one skinned mesh and a single texture per visible player.
   const c=document.createElement('canvas')
-  c.width=c.height=1024
+  c.width=c.height=mobile&&!lead?512:1024
+  if(c.width!==1024)c.getContext('2d').scale(c.width/1024,c.height/1024)
   const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.wrapS=T.RepeatWrapping
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=mobile?2:8;map.wrapS=T.RepeatWrapping
   const mat=new T.MeshStandardMaterial({vertexColors:true,map,roughness:.82})
   let currentTeam
   function setKit(team=role){
@@ -658,7 +665,10 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
   }
   const body=new T.SkinnedMesh(geom,mat)
   body.add(hips);body.castShadow=true;body.receiveShadow=true
-  body.frustumCulled=false
+  body.frustumCulled=mobile
+  // A conservative bound encloses every tracked run and goalkeeper dive,
+  // without a per-frame rescan of the skin to cull off-camera players.
+  if(mobile)body.boundingSphere=new T.Sphere(new T.Vector3(0,.9,0),keeper?3.2:2)
   body.bind(new T.Skeleton(bones))
   root.add(body)
 
