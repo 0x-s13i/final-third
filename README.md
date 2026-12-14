@@ -111,7 +111,9 @@ The physics tests cover all practice variants, the cup schedule, tiebreaks, curl
 
 ## Publishing
 
-Push to `main` to test and publish to GitHub Pages using `.github/workflows/pages.yml`. For the Vercel site, run `vercel deploy --prod` from the linked project directory. Vercel uses `vercel.json` to run the tests, build the game and serve the files in `dist/`.
+Each push to `main` publishes to [Vercel](https://github.com/0x-s13i/final-third/actions/workflows/vercel.yml) and [GitHub Pages](https://github.com/0x-s13i/final-third/actions/workflows/pages.yml). Both builds run the physics tests before publishing `dist/`.
+
+The Vercel workflow exchanges a GitHub Actions identity for a short-lived deployment token using [Vercel OIDC](https://vercel.com/docs/cli/oidc). The `final-third-main` policy allows only `.github/workflows/vercel.yml` on pushes to this repository’s `main` branch to deploy this project. The repository variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `VERCEL_DEPLOY_POLICY` select the team, project and policy.
 
 The game needs no API keys or backend. To build for a different site, set `SITE_URL` to the full public address including its trailing slash for the social preview.
 
