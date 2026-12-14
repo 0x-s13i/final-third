@@ -1,0 +1,20 @@
+{
+  "name": "final-third",
+  "version": "1.0.0",
+  "description": "Keyboard-only 3D soccer scenarios for the browser",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test-physics.mjs",
+    "test:cup": "node test-cup.cjs",
+    "test:sound": "node test-sound.cjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "esbuild": "^0.24.2",
+    "puppeteer-core": "^24.3.1",
+    "three": "^0.170.0"
+  },
+  "private": true
+}

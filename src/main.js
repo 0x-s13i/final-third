@@ -1,0 +1,492 @@
+import {createView} from './render.js'
+import {createSound} from './sound.js'
+import {types,rounds,mins,schedule,opponents,shotPath,resolve,clamp} from './football.js'
+import {beginCurl,turn,stepCurl} from './spin.js'
+import {levels,setLevel,createPlay,advancePlay,preview,deliver,receivePass,timing,takeShot} from './play.js'
+const $=id=>document.getElementById(id),text=(id,value)=>{let node=$(id);if(node.textContent!==String(value))node.textContent=value}
+const show=(id,value)=>$(id).hidden=!value
+const {min,max,abs,round,hypot}=Math
+const sound=createSound()
+const storeKey='final-third.cup.v3'
+const newCup=(round=0)=>({round,index:0,home:0,retries:1})
+let career={goals:0,shots:0,assists:0,cups:0,best:0,streak:0,cup:newCup(),muted:false,habit:0}
+try{let d=JSON.parse(localStorage.getItem(storeKey));if(d&&d.cup&&d.cup.round>=0&&d.cup.round<3)Object.assign(career,d)}catch{}
+// Difficulty is session-only. Discard both legacy difficulty fields on load.
+let sessionLevel='Pro'
+delete career.elite
+delete career.level
+function save(){try{localStorage.setItem(storeKey,JSON.stringify(career))}catch{}}
+let cup=career.cup,practice=-1,seed=0,s,cam=0,menu=false,selected=0,post=null,notice,view,prior=0
+cup.retries??=1
+let suspendedCup=null
+const held=new Map()
+const arrow=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown']
+const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','Escape',...types.map((_,i)=>'Digit'+(i+1))]
+const canRetry=()=>isPractice()||cup.retries>0
+const pad=n=>String(n).padStart(2,'0')
+const isPractice=()=>practice>=0
+const typeNow=()=>isPractice()?practice:cup.index===5?2:schedule[cup.round][cup.index]
+const homeNow=()=>cup.home+Number(!isPractice()&&s.counted&&s.r?.type==='Goal')
+function hint(keys,desc){
+  const caps=keys.split(' ').map(key=>{
+    let direction='←→↑↓'.includes(key)
+    let code=direction?arrow['→←↑↓'.indexOf(key)]:key==='Space'?'Space':key==='Enter'?'Enter':key==='Esc'?'Escape':'Key'+key
+    return '<kbd data-k="'+code+'" class="'+(direction?'arrow':key==='Space'||key==='Enter'?'space':'')+'">'+key.toUpperCase()+'</kbd>'
+  }).join('')
+  return '<div class="hint">'+caps+'<label>'+desc+'</label></div>'
+}
+function message(t){
+  clearTimeout(notice);text('toast',t);show('toast',true)
+  notice=setTimeout(()=>show('toast',false),1350)
+}
+function setup(type=typeNow(),variation=isPractice()?seed:(cup.round+career.cups*2+(cup.index===5?1:0))%6){
+  held.clear()
+  s=createPlay(type,variation,isPractice()?0:cup.round,sessionLevel,career.habit)
+  s.cam=cam
+  if(type===4||s.c.pass)s.active=true
+  show('toast',false)
+  refresh()
+}
+function refresh(){
+  const {stage,c,pass,r}=s,pr=isPractice(),start=stage==='setup',aim=stage==='aim',finished=stage==='result'
+  const golden=cup.index===5
+  const score=pr?Number(s.counted&&r?.type==='Goal'):homeNow()
+  text('home',score);text('away',pr?0:cup.round+1);text('opp',pr?'ALB':opponents[cup.round])
+  text('minute',pr?'∞':golden?'PK':mins[cup.round][cup.index]+'′')
+  text('league',(pr?'Training ground':'Cup  /  '+rounds[cup.round])+'  /  '+c.level)
+  text('chance',pr?'Practice   /   '+pad(c.type+1):golden?'Deciding penalty':'Chance  '+pad(cup.index+1)+'  /  05')
+  text('type',start?types[c.type]:stage==='serve'?'Incoming':pass?(pass.loft?'Header':'Volley'):types[c.type])
+  text('metres',round(start?pass.range:hypot(s.a.z,s.a.x))+' m')
+  show('mode',aim||start||stage==='serve')
+  show('targetPanel',start);show('meter',aim||start)
+  updateCurlHud()
+  show('clock',aim||start)
+  show('result',finished);show('replay',s.replay)
+  if(finished){
+    let good=r.type==='Goal'
+    text('outcome',good?'Goal!':r.type)
+    $('outcome').style.color=good?'var(--green)':'white'
+    let tip=s.loss?s.loss.tip:good?s.shot.header?'Header':pass?'Volley':abs(s.shot.bend)>.35?'Curling finish':abs(r.p.x)>2.5&&r.p.y>1.5?'Top corner':types[c.type]:
+      ({Blocked:c.type===0?'Aim past the wall, then curl back in':'Shoot before the block',Saved:'Try the other side or curl after shooting',Over:'Lower your aim',Wide:abs(s.shot?.bend||0)>.55?'Full curl can go wide · Try a light tap':'Bring it inside the post',Crossbar:'Aim under the bar','Off the post':'Aim a little further in'})[r.type]
+    if(!good&&s.shot&&s.shot.timing.label!=='Clean strike')tip=s.shot.timing.label+' · Release in green'
+    text('summary',s.loss?tip:round(s.shot.speed*3.6)+' km/h   ·   '+tip)
+  }
+  show('footer',!s.spin?.open&&stage!=='action'&&stage!=='loss'||s.replay)
+  const shoot=hint('Space',s.charge>=0?'Release in green':s.storedCharge!=null?'Hold to resume charge':start?'Hold to cross · release in green':'Hold · release in green')
+  const hints=aim?hint('← →','Initial aim')+hint('↑ ↓','Height')+(c.type===4?hint('A D','Cut'):'')+shoot:
+    start?hint('← →','Runner')+hint('↑ ↓','Delivery')+shoot:
+    stage==='serve'?hint('Space','Hold to prepare your finish'):s.replay?hint('Space','End replay'):
+    hint('Space',pr?'New setup':cup.index>=4?'Continue':'Next chance')+
+      (canRetry()?hint('R',pr?'Retry':'Retry · 1 left'):'')+(s.shot?hint('V','Replay'):'')
+  $('hints').innerHTML=hints
+  $('rightHints').innerHTML=((aim||start)?hint('X','Difficulty'):'')+hint('C','Camera')+hint('Esc','Menu')
+  styleKeys()
+  gauges()
+}
+function styleKeys(){
+  document.querySelectorAll('kbd[data-k]').forEach(n=>n.classList.toggle('down',held.has(n.dataset.k)))
+}
+function gauges(){
+  if(s.stage!=='aim'&&s.stage!=='setup')return
+  const cross=s.stage==='setup',charging=s.charge>=0
+  const {center,radius,duration}=timing(s)
+  const power=clamp((s.storedCharge??s.charge)/duration)
+  const left=s.total-s.age
+  const clean=power>=center-radius&&power<=center+radius
+  text('clockCaption',cross?'Cross':s.c.wing?'Finish':s.c.type===4?'Break':'Shoot')
+  text('seconds',left.toFixed(1))
+  $('clock').classList.toggle('urgent',left<1.5)
+  $('clockFill').style.transform='scaleX('+(left/s.total)+')'
+  text('powerNum',round(100*power)+'%')
+  text('powerLabel',charging?(clean?'Release now':power>center?'Too much':'Charging'):cross?'Cross power':'Shot power')
+  $('sweet').style.left=(center-radius)*100+'%'
+  $('sweet').style.width=radius*200+'%'
+  $('needle').style.left=round(1000*power)/10+'%'
+  $('powerBar').style.width=power*100+'%'
+  $('meter').classList.toggle('hot',power>center+radius)
+  $('meter').classList.toggle('good',clean)
+  if(cross){
+    let marked=!!s.pass.cut
+    text('delivery',(s.receiver?'Far post':'Near post')+(s.loft?' · Header':' · Volley'))
+    text('lane',marked?'Marked':'Open')
+    $('lane').classList.toggle('marked',marked)
+    text('metres',round(s.pass.range)+' m')
+  }else if(s.c.type===4)text('metres',round(hypot(s.a.z,s.a.x))+' m')
+}
+function updateCurlHud(){
+  const spin=s.spin
+  show('flightCurl',!!spin?.open&&!s.replay)
+  if(!spin?.open||s.replay)return
+  const value=spin.amount*50
+  $('flightCurlFill').style.left=(50+min(0,value))+'%'
+  $('flightCurlFill').style.width=abs(value)+'%'
+  $('flightCurlTime').style.transform='scaleX('+clamp(1-spin.age/spin.total)+')'
+  $('flightCurlLeft').classList.toggle('active',held.has('ArrowLeft'))
+  $('flightCurlRight').classList.toggle('active',held.has('ArrowRight'))
+}
+function endCurl(){
+  if(!s.spin)return
+  s.spin.open=false
+  held.delete('ArrowLeft')
+  held.delete('ArrowRight')
+  updateCurlHud()
+}
+function flightStep(dt){
+  const result=stepCurl(s,dt,Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft')))
+  if(!s.spin.open){
+    endCurl()
+    if(s.stage==='serve')refresh()
+  }else updateCurlHud()
+  return result
+}
+function strike(){
+  const power=clamp(s.charge/timing(s).duration)
+  if(s.stage==='setup'){
+    deliver(s,power)
+    held.clear();beginCurl(s);sound.play('confirm');refresh();return
+  }
+  const aim=takeShot(s,power)
+  s.charge=-1
+  s.shot=shotPath(s.c,s.a,aim,!!s.pass?.loft)
+  s.r=resolve(s.c,s.shot)
+  held.clear();beginCurl(s,aim)
+  animateShot(false)
+}
+function lose(type,tip,cut=null){
+  endCurl()
+  s.charge=-1;held.clear();s.stage='loss'
+  s.loss={type,tip,cut,time:0};s.r={type}
+  s.counted=true;career.streak=0
+  if(!isPractice())cup.pending=0
+  save()
+  sound.play(cut?.actor!=null?'block':'miss')
+  refresh()
+}
+function timeout(){
+  if(s.stage==='setup')lose('Time up','Release the cross before time runs out')
+  else if(s.c.wing)lose('Missed ball','Start charging as the ball arrives')
+  else if(s.c.type===4)lose('Tackled','Cut with A or D and shoot earlier')
+  else lose('Time up','Release your shot before the clock expires')
+}
+function animateShot(replay){
+  s.stage='action';s.t=-s.wind;s.replay=replay;refresh()
+}
+function countResult(){
+  if(!s.counted){
+    let good=s.r.type==='Goal'
+    s.counted=true
+    if(!isPractice())cup.pending=Number(good)
+    career.shots++
+    career.habit=clamp(career.habit*.57+.43*Math.sign(s.shot.b.x),-1,1)
+    if(good){career.goals++;career.streak++;career.best=max(career.best,career.streak);if(s.c.pass)career.assists++}
+    else career.streak=0
+    save()
+    let hit=s.r.type
+    if(hit==='Off the post'||hit==='Crossbar')sound.play('post')
+    if(hit==='Blocked')sound.play('block')
+    if(hit==='Saved')sound.play('save')
+    if(good){
+      sound.play('net');sound.play('goal')
+      $('home').parentElement.animate([{background:'#d1ff47'},{background:'#fff'}],{duration:1050})
+    }else if(hit!=='Saved')sound.play('miss')
+  }
+}
+function result(){
+  s.stage='result';s.t=s.r.t+1.6;s.replay=false;s.celebration=0;refresh()
+}
+function retry(){
+  if(!isPractice()){
+    if(s.stage!=='result'||!canRetry()){message(canRetry()?'Retry after this chance':'No retries left this match');return}
+    cup.retries--;delete cup.pending;save()
+  }
+  const saved=s.aim,pass=s.pass,seed=s.c.seed,finishedMove=s.shot
+  setup(s.c.type,seed)
+  if(finishedMove||!s.c.wing){
+    s.aim={...saved,power:0};s.retry=true
+  }
+  if(s.c.pass&&pass){s.loft=pass.loft;s.receiver=pass.receiver;preview(s)}
+  refresh()
+}
+function next(){
+  if(isPractice()){seed=(seed+1)%6;setup();return}
+  delete cup.pending
+  cup.home=homeNow()
+  cup.index++
+  if(cup.index===5&&cup.home===cup.round+1){
+    setup()
+    message('One penalty to win it');save();return
+  }
+  if(cup.index>4){
+    let won=cup.home>cup.round+1
+    post={won,round:cup.round,score:cup.home,trophy:won&&cup.round===2}
+    if(post.trophy)career.cups++
+    career.cup=cup=newCup(won?(cup.round+1)%3:cup.round)
+    sound.play('whistle')
+    showPost();save();return
+  }
+  setup();save()
+}
+function showPost(){
+  show('overlay',true);show('hud',false)
+  $('panel').className='post'
+  let title=post.trophy?'Cup winners!':post.won?'Through to the '+rounds[post.round+1]:'Full time'
+  const trophy=post.trophy?'<svg width="92" height="86" viewBox="0 0 100 92" fill="none" stroke="#fbe48a" stroke-width="5" stroke-linejoin="round"><path d="M29 19H12Q12 46 35 46M71 19H88Q88 46 65 46M50 56V75M29 80H71"/><path fill="#db9d33" d="M26 10H74Q74 59 50 59Q26 59 26 10Z"/><path stroke="none" fill="#fff8bb" d="M50 19L54 29H65L56 35L60 46L50 39L40 46L44 35L35 29H46Z"/></svg>':''
+  $('panel').innerHTML=trophy+'<div class="caption">'+rounds[post.round]+'</div><h1>'+title+'</h1><div class="row"><h2>RIV</h2><em class="num">'+post.score+' – '+(post.round+1)+'</em><h2>'+opponents[post.round]+'</h2></div><p>'+(post.trophy?'You won all three matches. Cups won · '+career.cups:post.won?'Get ready for the next round.':'Try this round again. You need '+(post.round+2)+' goals to go through.')+'</p><div class="bar">'+hint('Space',post.trophy?'New cup':post.won?'Next match':'Retry match')+hint('Esc','Menu')+hint('M',soundLabel())+'</div>'
+}
+function closePost(){post=null;show('overlay',false);show('hud',true);setup()}
+function parkCharge(){
+  if(s.charge<0)return
+  s.storedCharge=s.charge
+  s.charge=-1
+}
+function openMenu(){
+  if(post)closePost()
+  menu=true;held.clear()
+  parkCharge()
+  selected=0
+  show('overlay',true);show('hud',false);$('panel').className=''
+  paintMenu()
+}
+function paintMenu(){
+  const rows=['Resume','Cup run',...types,'Difficulty']
+  const stat=(q,name)=>q+' '+name+(q===1?'':'s')
+  let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?rounds[cup.round]:i===8?'‹  '+sessionLevel+'  ›   ·   X':i-1)+'</span></div>').join('')
+  const keys=[['← →   /   ↑ ↓','Initial aim & height'],['Space','Hold and release in green'],['←   /   →','Curl left or right after release'],['R   /   N','Retry / next practice setup'],['C   /   V','Camera / replay after shot'],['F','Fullscreen'],['M',soundLabel()+' · Press M to '+(career.muted?'unmute':'mute')]]
+  let how=[
+    'Aim where the shot starts. Release Space in green, then tap ← to bend slightly left or → to bend right. Full curl can send it wide.',
+    'Five attacks per round. A tie goes to a deciding penalty. You get one retry per match and unlimited practice.',
+    'Aim just past the wall. Release Space in green, then press the arrow towards goal. Tap for a little bend or hold for more.',
+    'The incoming ball keeps moving. Aim and release before the finish clock runs out.',
+    'The keeper reads your body. Start towards one corner and switch while charging.',
+    'Watch for an open runner. Choose ↑ for a header or ↓ for a volley. Time your cross, then charge again to finish.',
+    'Cut across the box with A and D. Shoot before the defenders close in and the keeper narrows the angle.',
+    'Cross to an open runner, then finish. After either release, tap ← to curl left or → to curl right.',
+    ({Normal:'Normal gives you a longer clock and a wider green band.',Pro:'Pro rewards quick decisions and precise timing.',Elite:'Elite has the shortest clocks, tightest timing and strongest keepers.'})[sessionLevel] + ' Use ← → to switch. Each launch starts on Pro.'
+  ][selected]
+  $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Play&nbsp; / &nbsp;Practice 1–6</div>'+body+'</div><div><div class="caption">Keyboard controls</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('↑ ↓','Choose')+hint('Enter',selected===8?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+stat(career.cups,'cup')+'</div></div>'
+}
+function closeMenu(){
+  menu=false;held.clear();show('overlay',false);show('hud',true);refresh()
+}
+function difficulty(direction=1){
+  sessionLevel=levels[(levels.indexOf(sessionLevel)+direction+levels.length)%levels.length]
+  const changed=setLevel(s,sessionLevel)
+  if(suspendedCup)setLevel(suspendedCup,sessionLevel)
+  sound.play('tick')
+  if(menu)paintMenu()
+  else {
+    refresh()
+    message(sessionLevel+(changed?' difficulty':' · Next chance'))
+  }
+}
+function pick(i){
+  closeMenu()
+  if(i===0||i===8)return
+  if(i===1){
+    if(!isPractice())return
+    practice=-1
+    if(suspendedCup){
+      s=suspendedCup;suspendedCup=null
+      s.cam=cam;held.clear();refresh()
+    }else setup()
+  }else{
+    if(!isPractice()){
+      parkCharge()
+      suspendedCup=s
+    }
+    practice=i-2;seed=0;setup()
+  }
+  sound.play('confirm')
+}
+function change(k,d){
+  let aim=s.aim
+  if(s.stage==='setup'){
+    if(d>0)return
+    if(k==='ArrowRight'||k==='ArrowLeft'){
+      let wing=s.c.s
+      s.receiver=k==='ArrowRight'?(wing===1?0:1):(wing===1?1:0)
+    }else if(k==='ArrowUp'||k==='ArrowDown')s.loft=k==='ArrowUp'
+    else return
+    preview(s);refresh();sound.play('tick');return
+  }
+  if(s.stage!=='aim'&&s.stage!=='setup')return
+  if(k==='ArrowRight'||k==='ArrowLeft'){
+    const limit=s.c.type===0?7:5.1
+    aim.x=clamp(aim.x+(k==='ArrowRight'?1:-1)*(d?5.15*d:.115),-limit,limit)
+  }
+  if(k==='ArrowUp'||k==='ArrowDown')aim.y=clamp(aim.y+(k==='ArrowUp'?1:-1)*(d?2.08*d:.07),.115,3.85)
+}
+function inputChange(k,d){
+  if((k==='KeyA'||k==='KeyD')&&s.c.type===4&&s.stage==='aim'){
+    const dir=k==='KeyA'?-1:1
+    s.cut=clamp(s.cut+dir*(d?3.9*d:.18),-4.2,4.2)
+    s.direction=dir
+    s.move=.84
+    s.c.cut=s.cut
+  }else change(k,d)
+}
+const map={KeyW:'ArrowUp',KeyS:'ArrowDown',NumpadEnter:'Enter'}
+function soundLabel(){return career.muted?'Sound off':'Sound on'}
+function syncSound(){
+  sound.mute(career.muted||document.hidden)
+  text('soundState',soundLabel())
+  $('soundSwitch').setAttribute('aria-pressed',String(!career.muted))
+  $('soundSwitch').title=career.muted?'Unmute game sound (M)':'Mute game sound (M)'
+}
+function toggleSound(){
+  career.muted=!career.muted
+  syncSound()
+  if(!career.muted)sound.unlock()
+  save()
+  if(menu)paintMenu()
+  else if(post)showPost()
+  else message(soundLabel())
+}
+$('soundSwitch').addEventListener('click',()=>{
+  $('soundSwitch').blur()
+  toggleSound()
+})
+function down(event){
+  if(!view||!allowed.includes(event.code)||event.metaKey||event.ctrlKey||event.altKey)return
+  event.preventDefault()
+  let k=map[event.code]||event.code
+  if(event.repeat||held.has(k))return
+  if(k==='KeyM'||(event.target===$('soundSwitch')&&(k==='Space'||k==='Enter'))){
+    $('soundSwitch').blur()
+    toggleSound()
+    return
+  }
+  sound.unlock()
+  if(k==='KeyF'){
+    try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>message('Fullscreen unavailable'))}catch{message('Use the browser fullscreen command')}
+    return
+  }
+  if(k==='Escape'||k==='KeyH'){if(menu)closeMenu();else openMenu();return}
+  if(k.startsWith('Digit')){if(post)closePost();pick(Number(k.slice(-1))+1);return}
+  const go=k==='Space'||k==='Enter'
+  if(post){if(go)closePost();return}
+  if(menu){
+    if(k==='KeyX'||selected===8&&['ArrowRight','ArrowLeft'].includes(k)){selected=8;difficulty(k==='ArrowLeft'?-1:1);return}
+    if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?8:1))%9;paintMenu();sound.play('tick')}
+    if(go)pick(selected)
+    return
+  }
+  if(k==='KeyX'){difficulty();return}
+  if(k==='KeyC'){cam=1-cam;s.cam=cam;message(cam?'Broadcast camera':'Pitch camera');return}
+  if(k==='KeyR'){retry();return}
+  if(k==='KeyN'&&isPractice()){next();return}
+  if(k==='KeyV'&&s.stage==='result'&&s.shot){animateShot(true);return}
+  if(s.replay&&go){result();return}
+  if(s.stage==='result'){if(go)next();return}
+  if(s.spin?.open&&!s.replay&&(k==='ArrowLeft'||k==='ArrowRight')){
+    held.set(k,0)
+    turn(s,k==='ArrowLeft'?-.20:.20)
+    updateCurlHud()
+    return
+  }
+  if(s.stage==='serve'&&!s.pass.cut){
+    if(go||arrow.includes(k))held.set(k,0)
+    styleKeys()
+    return
+  }
+  if(s.stage!=='aim'&&s.stage!=='setup')return
+  if(!go&&!arrow.includes(k)&&!['KeyA','KeyD'].includes(k))return
+  if((k==='KeyA'||k==='KeyD')&&s.c.type!==4)return
+  s.active=true
+  held.set(k,0)
+  if(go){
+    if(s.charge<0){s.charge=s.storedCharge??0;delete s.storedCharge;s.trigger=k;refresh()}
+  }else {inputChange(k,0);gauges()}
+  styleKeys()
+}
+function up(event){
+  if(!s)return
+  const k=map[event.code]||event.code
+  held.delete(k);styleKeys()
+  if(s.spin?.open)updateCurlHud()
+  if(k===s.trigger&&s.charge>=0&&!menu&&!post&&(s.stage==='aim'||s.stage==='setup'))strike()
+}
+function step(dt){
+  if(s.stage==='result'){s.celebration+=dt;return}
+  s.move=max(0,s.move-dt*5.3)
+  if(s.stage==='aim'||s.stage==='setup'){
+    for(let [k,time] of held){
+      held.set(k,time+dt)
+      if(time>.1)inputChange(k,dt)
+    }
+    const before=s.total-s.age
+    advancePlay(s,dt)
+    if(s.c.wing&&s.stage==='aim')s.pt=s.pass.duration-.17+.138*s.c.pressure
+    if(s.charge>=0){
+      const meter=timing(s),opening=(meter.center-meter.radius)*meter.duration
+      if(s.charge<opening&&s.charge+dt>=opening)sound.play('tick')
+      s.charge+=dt
+    }
+    if(before>1.5&&s.total-s.age<=1.5)sound.play('tick')
+    if(s.age>=s.total){timeout();return}
+    if(s.charge>timing(s).duration+.06){strike();return}
+    if(s.active)gauges()
+  }else if(s.stage==='serve'){
+    const last=s.pt
+    s.pt=s.spin?.open?flightStep(dt):s.pt+dt*(s.pt>0?.95:1)
+    if(last<0&&s.pt>=0)sound.play('kick',s.pass.power)
+    if(s.pass.cut){
+      let hit=s.pass.cut
+      if(s.pt>=s.pass.duration*hit.u){
+        s.pt=s.pass.duration*hit.u
+        lose(hit.type,hit.type==='Too much curl'?'Use less curl on the delivery':hit.actor==null?'Release the cross in green':hit.actor===-1?'Bend it away from the keeper':'Switch runner or change the delivery',hit)
+      }
+    }else if(s.pt>=s.pass.duration-.17){
+      if(s.spin?.open)endCurl()
+      receivePass(s)
+      setLevel(s,sessionLevel)
+      for(let key of held.keys()){
+        if(key==='Space'||key==='Enter'){s.charge=0;s.trigger=key}
+        else inputChange(key,0)
+      }
+      refresh()
+    }
+  }else if(s.stage==='loss'){
+    s.loss.time+=dt
+    if(s.loss.time>1.16){s.stage='result';s.celebration=0;refresh()}
+  }else if(s.stage==='action'){
+    let last=s.t
+    const slow=s.replay?.5:s.t>s.r.t-.105&&s.t<s.r.t+.22?.63:1
+    s.t=s.spin?.open&&!s.replay?flightStep(dt):s.t+dt*slow
+    if(last<0&&s.t>=0)sound.play('kick',s.shot.header?.49:clamp(s.shot.power+.16))
+    if(s.t>=s.r.t&&!s.counted){endCurl();countResult();refresh()}
+    if(s.t>=s.r.t+1.08)result()
+  }
+}
+function frame(now){
+  const elapsed=now-prior
+  // Limit idle redraws on high-refresh-rate displays without slowing gameplay.
+  const idle=!held.size&&(!s.active&&['aim','setup'].includes(s.stage)||s.stage==='result')
+  if(elapsed>=(idle?22:0)&&!document.hidden&&!menu&&!post){
+    const dt=clamp(elapsed*.001,0,.074);prior=now
+    step(dt);view.draw(s,dt)
+  }else if(menu||post)prior=now
+  requestAnimationFrame(frame)
+}
+window.addEventListener('keydown',down)
+window.addEventListener('keyup',up)
+window.addEventListener('blur',()=>{
+  held.clear()
+  if(!s)return
+  if(!menu&&!post&&(s.spin?.open||s.stage==='serve'||s.active&&['aim','setup'].includes(s.stage)))openMenu()
+  parkCharge()
+  styleKeys()
+})
+document.addEventListener('visibilitychange',()=>{sound.mute(career.muted||document.hidden);prior=performance.now()})
+window.addEventListener('pagehide',e=>{if(!e.persisted)sound.destroy()})
+function boot(){
+  view=createView();syncSound();setup()
+  if(cup.pending!=null){
+    cup.home+=cup.pending
+    next()
+  }
+  view.draw(s,0)
+  show('loading',false)
+  prior=performance.now();requestAnimationFrame(frame)
+}
+requestAnimationFrame(()=>requestAnimationFrame(boot))
