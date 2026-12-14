@@ -2,7 +2,7 @@
 
 Play every attack for Riverton in red. You control the delivery and the finish. The other team marks your runners, closes down shots and tries to read where you’ll shoot.
 
-[Play on GitHub Pages](https://0x-s13i.github.io/final-third/)
+**[Play Final Third](https://playfinalthird.vercel.app/)** · [GitHub Pages mirror](https://0x-s13i.github.io/final-third/)
 
 ![The opening free kick](social-preview.jpg)
 
@@ -111,7 +111,9 @@ The physics tests cover all practice variants, the cup schedule, tiebreaks, curl
 
 ## Publishing
 
-GitHub Pages builds the game from `main` using the workflow in `.github/workflows/pages.yml`. Vercel uses `vercel.json` to run the tests, build the game and serve only the files in `dist/`. The game needs no API keys or backend. To build for a different site, set `SITE_URL` to the full public address including its trailing slash for the social preview.
+Push to `main` to test and publish to GitHub Pages using `.github/workflows/pages.yml`. For the Vercel site, run `vercel deploy --prod` from the linked project directory. Vercel uses `vercel.json` to run the tests, build the game and serve the files in `dist/`.
+
+The game needs no API keys or backend. To build for a different site, set `SITE_URL` to the full public address including its trailing slash for the social preview.
 
 ## Source map
 
