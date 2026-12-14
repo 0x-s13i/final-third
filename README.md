@@ -1,6 +1,6 @@
 # Final Third
 
-Play every attack for Riverton in red. You control the delivery and the finish. The other team marks your runners, closes down shots and tries to read where you’ll shoot.
+Manchester United are bottom with four matches left. You’re Vale, the new No. 10. Replace Joshua Zirkzee at half-time against Everton and find **seven points** to keep United up.
 
 **[Play Final Third](https://playfinalthird.vercel.app/)** · [GitHub Pages mirror](https://0x-s13i.github.io/final-third/)
 
@@ -8,13 +8,30 @@ Play every attack for Riverton in red. You control the delivery and the finish. 
 
 Use a keyboard and a desktop browser with WebGL 2. You can also save the built HTML and play offline. Audio starts with your first game key. Press **M** at any time to mute or unmute, or use the speaker in the top right. The browser remembers your choice where local storage is available.
 
+## The Great Escape
+
+This fictional run-in begins after 34 games. United have 30 points. Reach **37** to stay in the Premier League. You get **five attacks and one retry** in each match. Wins earn three points, draws earn one and defeats earn none. A draw stands at full time. Two wins and a draw will keep you up.
+
+| Matchday | Opponent | Ground | Starting score |
+| --- | --- | --- | --- |
+| 35 | Everton | Old Trafford | 0–1 |
+| 36 | Wolves | Molineux | 0–1 |
+| 37 | Tottenham | Tottenham Hotspur Stadium | 0–2 |
+| 38 | Newcastle | Old Trafford | 0–2 |
+
+United’s score always appears on the left. Press **B** for the bottom five, results and remaining fixtures. The clock pauses while you read. Press **B** again to resume. Watch the line beneath the score for what a goal would mean.
+
+The league table updates at full time. Other clubs follow a scripted run of results, with goal difference deciding ties on points. The campaign ends when United secure safety or can no longer reach 37. Press **Enter** at the final report to start another season.
+
+Press **K** to switch between the United season and Riverton’s Cup run. Each competition saves separately. Previous Cup players can return to their old match with **K** at the story introduction.
+
 ## Your first free kick
 
-The first screen shows the controls. Press **Enter** to play the cup or **T** for a guided free kick. The tutorial waits for you to aim at the gold target, release Space in green and press **→**. It helps you finish the bend. In a match, hold the arrow for more spin.
+The first screen shows the controls. Press **Enter** to start the match or **T** for a guided free kick. The tutorial waits for you to aim at the gold target, release Space in green and press **→**. It helps you finish the bend. In a match, hold the arrow for more spin.
 
-**P** takes you straight to your cup from any tutorial step or practice session. **T** or **Esc** leaves the lesson and returns to the screen you came from. The on-screen **Play cup** and **Exit** buttons work too. After the guided shot, **R** repeats it. Tutorial shots never affect cup progress, retries, statistics or the keeper’s memory.
+**P** takes you straight to your match from any tutorial step or practice session. **T** or **Esc** leaves the lesson and returns to the screen you came from. The on-screen return and **Exit** buttons work too. After the guided shot, **R** repeats it. Tutorial shots never affect match progress, retries, statistics or the keeper’s memory.
 
-Reloading the page leaves practice and the tutorial. The game opens your saved cup on Pro, or starts a fresh cup if your browser blocks saves.
+Reloading the page leaves practice and the tutorial. The game opens your saved competition on Pro, or starts a fresh season if your browser blocks saves.
 
 Press **1** for the opening free kick with match timing and unlimited retries. On **Pro**, the clock gives you 9.7 seconds from your first aim or charge. Take a moment to study the wall before starting.
 
@@ -43,9 +60,11 @@ The power meter fills once. Tapping Space can leave a shot short. Holding too lo
 | Space or Enter | Hold to charge, release to strike. Press after a result to continue |
 | A / D | Cut left or right on a breakaway |
 | Space or Enter in a corner duel | Tap once in each green zone, then charge the finish |
-| P | Return directly to the cup from practice or the tutorial |
+| B | Pause to view the league table and fixtures or return to the match |
+| K | Switch between The Great Escape and the Cup |
+| P | Return directly to your match from practice or the tutorial |
 | T | Start or leave the guided free kick |
-| R | Retry the chance. In the cup, use it once per match after a result |
+| R | Retry the chance. Use it once per match after a result, or as often as you like in practice |
 | N | Move to the next practice setup |
 | V | Replay a completed shot. Press Space or Enter to end the replay |
 | C | Switch between pitch and broadcast cameras |
@@ -70,7 +89,7 @@ Changes while aiming or setting up a delivery take effect immediately. Your rema
 
 ## Practice and timing
 
-Press a number to jump into practice. Each type has six setups, with changes to the angle, side or defending positions. **R** retries the same setup. **N** changes it. Press **P** or **Esc → Return to cup** to resume the match.
+Press a number to jump into practice. Each type has six setups, with changes to the angle, side or defending positions. **R** retries the same setup. **N** changes it. Press **P** or **Esc → Return to season** or **Return to cup** to resume the match.
 
 | Key | Chance | Pro clock in practice | Tactic |
 | --- | --- | --- | --- |
@@ -100,11 +119,11 @@ Win both beats and the camera returns to the box. Aim at goal, then **hold and r
 
 You have five attacks per match. Riverton starts one goal behind in the quarter-final, two behind in the semi-final and three behind in the final. A draw goes to one deciding penalty. Win to advance or try the same round again after a loss. Winning the cup changes the angles for your next run.
 
-Each match gives you **one retry**. Press **R** on the result screen to spend it and replace that result. Continuing commits the result to the match. Career goals and assists count completed attempts in both modes, including retries. Scoring from your own cross or corner earns an assist too. Replays leave the totals unchanged.
+Each match gives you **one retry**. Press **R** on the result screen to spend it and replace that result. Continuing commits the result to the match. Career goals and assists count completed attempts in the season, Cup and practice, including retries. Scoring from your own cross or corner earns an assist too. Replays leave the totals unchanged.
 
 Later rounds shorten the clock and narrow the green band. The semi-final gives you 5% less time than practice and the final gives you 10% less.
 
-Cup progress, career totals and sound use local browser storage where supported. To resume a cup, use the same address and browser. Each site and the offline file have separate saves.
+League and Cup progress, career totals and sound use local browser storage where supported. To resume a match, use the same address and browser. Each site and the offline file have separate saves.
 
 ## Build and test
 
@@ -124,6 +143,8 @@ The browser tests use Puppeteer Core and an installed Chromium browser. Set CHRO
 CHROME_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:cup
 ```
 
+Run **npm run test:campaign** to play through all four matches on Pro with keyboard input. It checks both outcomes of the final free kick, the table, saved match reports, switching competitions and migration of existing Cup saves. The unit tests also cover all 1,296 combinations of scores across the four matches.
+
 Run **npm run test:tutorial** with the same CHROME_PATH to check the first visit, overlapping keys, exits, reloading during the lesson and blocked browser storage.
 
 Run **npm run test:duel** to check both corner finishes, failed challenges, pausing and key repeats.
@@ -132,7 +153,7 @@ The physics tests cover all practice variants, the cup schedule, tiebreaks, curl
 
 ## Publishing
 
-Each push to `main` publishes to [Vercel](https://github.com/0x-s13i/final-third/actions/workflows/vercel.yml) and [GitHub Pages](https://github.com/0x-s13i/final-third/actions/workflows/pages.yml). Both builds run the physics tests before publishing `dist/`.
+Each push to `main` publishes to [Vercel](https://github.com/0x-s13i/final-third/actions/workflows/vercel.yml) and [GitHub Pages](https://github.com/0x-s13i/final-third/actions/workflows/pages.yml). Both builds run the physics and season tests before publishing `dist/`.
 
 The Vercel workflow exchanges a GitHub Actions identity for a short-lived deployment token using [Vercel OIDC](https://vercel.com/docs/cli/oidc). The `final-third-main` policy allows only `.github/workflows/vercel.yml` on pushes to this repository’s `main` branch to deploy this project. The repository variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `VERCEL_DEPLOY_POLICY` select the team, project and policy.
 
@@ -143,6 +164,8 @@ The game needs no API keys or backend. To build for a different site, set `SITE_
 | File | Purpose |
 | --- | --- |
 | src/main.js | Guided first kick, match progression, keyboard input, menu and local saves |
+| src/season.js | League fixtures, rivals, points, goal difference and survival |
+| src/campaign.js | Standings, matchday reports and the live goal requirement |
 | src/football.js | Cup schedule, field positions, shot paths, saves, blocks and rebounds |
 | src/play.js | Difficulty, clocks, release timing, runner movement, interceptions and defensive pressure |
 | src/duel.js | Timed taps, slow-motion corner flight and duel outcomes |

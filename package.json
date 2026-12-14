@@ -4,7 +4,8 @@
   "description": "Keyboard-only 3D soccer scenarios for the browser",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node test-physics.mjs",
+    "test": "node test-physics.mjs && node test-season.mjs",
+    "test:campaign": "node test-campaign.cjs",
     "test:duel": "node test-duel.cjs",
     "test:tutorial": "node test-tutorial.cjs",
     "test:cup": "node test-cup.cjs",

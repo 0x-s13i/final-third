@@ -9,25 +9,38 @@ const clamp=x=>min(1,max(0,x))
 function smooth(t){t=clamp(t);return t*t*(3-2*t)}
 function mix(a,b,t){return a+(b-a)*t}
 const colors={
+  // Shirt, panels, side seams, braid, print, shorts, socks.
   attacker:['#ed192f','#aa081d','#70051a','#ffcf6b','#fffdf2','#fffdf5','#c40c26'],
   defender:['#132953','#0b1a39','#07142b','#52defb','#f5faff','#102341','#142349'],
-  keeper:['#ffda16','#eba407','#99470c','#38332a','#27222a','#25262b','#ffd225']
+  keeper:['#ffda16','#eba407','#99470c','#38332a','#27222a','#25262b','#ffd225'],
+  MUN:['#ed132d','#b40922','#20151d','#faf6e9','#fffdfa','#fffdf9','#13141d'],
+  EVE:['#1952d7','#1138ac','#071d6a','#e9edff','#ffffff','#f8faff','#f4f6ff'],
+  WOL:['#ffbc11','#ec9213','#1d1610','#191822','#10141d','#1c1b23','#f7a70d'],
+  TOT:['#ffffff','#e6eafb','#0c1843','#222753','#111c44','#131f46','#fdfdfc'],
+  NEW:['#151720','#050711','#0b0e15','#8cd2ef','#fffefd','#151522','#11131b'],
+  green:['#51ff99','#1fc479','#0c6045','#14352a','#0b2b22','#153831','#1fea8d']
 }
 
-const kitCache=new Map()
-function kitTexture(role,name,number){
-  const key=role+name+number
-  if(kitCache.has(key))return kitCache.get(key)
-  const c=document.createElement('canvas')
-  c.width=c.height=1024
-  const ctx=c.getContext('2d'),[primary,shade,dark,trim,ink,shorts]=colors[role]
+function paintKit(c,team,role,name,number){
+  const ctx=c.getContext('2d'),[primary,shade,dark,trim,ink,shorts]=colors[team]
+  const united=team==='MUN'
   const rect=(x,y,w,h,f)=>{ctx.fillStyle=f;ctx.fillRect(x,y,w,h)}
   function polygon(fill,...pts){ctx.beginPath();for(let i=0;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
   function shield(x,y,s){
     ctx.save();ctx.translate(x,y);ctx.scale(s,s)
+    if(united){
+      // Original interlocking monogram on an enamel shield.
+      polygon('#271321',-36,-33,0,-29,36,-33,33,9,25,24,0,41,-25,24,-33,9)
+      polygon('#ffcc50',-33,-30,0,-26,33,-30,30,9,22,22,0,37,-22,22,-30,9)
+      polygon('#a40a1d',-29,-26,0,-22,29,-26,26,8,19,19,0,32,-19,19,-26,8)
+      polygon('#ffde75',-22,6,-22,-18,-14,-18,0,-6,14,-18,22,-18,22,6,15,6,15,-9,0,4,-15,-9,-15,6)
+      polygon('#fff9df',-12,-2,-6,3,-6,13,0,17,6,13,6,3,12,-2,12,16,0,24,-12,16)
+      ctx.restore()
+      return
+    }
     polygon(trim,-31,-28,0,-33,31,-28,29,9,21,24,0,37,-21,24,-29,9)
     polygon(dark,-25,-23,0,-27,25,-23,23,8,16,20,0,31,-16,20,-23,8)
-    polygon(ink,-20,-15,-14,6,-8,-2,0,15,8,-2,14,6,20,-15,11,-6,0,-18,-11,-6)
+    polygon(team==='WOL'||team==='TOT'||team==='green'?primary:ink,-20,-15,-14,6,-8,-2,0,15,8,-2,14,6,20,-15,11,-6,0,-18,-11,-6)
     polygon(trim,-8,15,0,20,8,15,0,26)
     for(let i=-1;i<=1;i++){let X=i*18,Y=-45+abs(i)*4;polygon(trim,X,Y-7,X+2,Y-2,X+7,Y-2,X+3,Y+1,X+5,Y+6,X,Y+3,X-5,Y+6,X-3,Y+1,X-7,Y-2,X-2,Y-2)}
     ctx.restore()
@@ -48,6 +61,14 @@ function kitTexture(role,name,number){
       polygon(shade,center,y+90,center+side*211,y,center+side*211,y+19,center,y+111)
   }
   ctx.globalAlpha=1
+  if(team==='NEW'){
+    for(const x of [0,512,1024]){
+      for(const side of [-1,1])rect(x+side*123-33,0,66,580,'#fbfbfb')
+    }
+    for(const x of [256,768])rect(x-35,0,70,580,'#fbfbfb')
+    // Leave the shirt number legible on a solid back panel.
+    rect(89,70,334,391,primary)
+  }
   for(let center of [0,512,1024]){
     polygon(shade,center-133,0,center+133,0,center+83,169,center+62,319,center+96,585,center-96,585,center-62,319,center-83,169)
     polygon(dark,center-65,80,center+65,80,center+38,257,center+52,577,center-52,577,center-38,257)
@@ -107,9 +128,15 @@ function kitTexture(role,name,number){
     ctx.save();ctx.translate(256+offset,118+offset*offset*.00082);ctx.rotate(offset*.00176)
     ctx.fillText(label[i],0,0,step*.95);ctx.restore()
   }
-  mark(256,57,.78,trim)
+  if(united)shield(256,54,.64)
+  else mark(256,57,.78,trim)
   mark(667,151,1.04,ink);shield(870,154,.94)
-  numbers(768,246,60*digits.length,88,false)
+  if(united){
+    ctx.fillStyle=ink
+    ctx.font='900 56px "Arial Black",Arial,sans-serif'
+    ctx.fillText('UNITED',768,241,265)
+    rect(700,276,136,4,'#ffcc50')
+  }else numbers(768,246,60*digits.length,88,team==='NEW')
   // Sleeve band. Shorts are wrapped independently around each leg.
   rect(0,592,1024,172,primary)
   rect(0,592,1024,20,shade)
@@ -117,8 +144,11 @@ function kitTexture(role,name,number){
   for(let x of [0,512,1024]){
     rect(x-50,592,100,130,shade)
     for(let q of [-1,1])rect(x+q*47-7,592,14,130,trim)
-    rect(x-35,628,70,61,ink);rect(x-35,630,70,5,trim)
-    mark(x,659,1,dark)
+    if(united)shield(x,658,.87)
+    else{
+      rect(x-35,628,70,61,team===role?ink:'#fbfbfe');rect(x-35,630,70,5,trim)
+      mark(x,659,1,dark)
+    }
   }
   rect(0,768,1024,241,shorts)
   for(let x of [0,512,796]){
@@ -127,7 +157,7 @@ function kitTexture(role,name,number){
   }
   rect(0,988,1024,6,shade);rect(0,995,1024,4,trim)
   ctx.save();ctx.translate(910,922);ctx.scale(.81,1)
-  ctx.fillStyle=role==='attacker'?shade:'#f6f7ff'
+  ctx.fillStyle=role==='attacker'||team==='EVE'?shade:'#f6f7ff'
   ctx.font='900 84px "Arial Black","Helvetica Neue",Arial,sans-serif';ctx.fillText(digits,0,0)
   ctx.restore()
   ctx.save();ctx.scale(.5,1);shield(768,920,1.15);ctx.restore()
@@ -140,10 +170,6 @@ function kitTexture(role,name,number){
   for(let x=0;x<1024;x+=4){rect(x,0,1,1007,'rgba(0,0,0,.046)');rect(x+1,0,1,1007,'rgba(255,255,255,.04)')}
   for(let y=0;y<1007;y+=4)rect(0,y,1024,1,'rgba(0,0,0,.035)')
   rect(0,1010,1024,14,'#fff')
-  const tex=new T.CanvasTexture(c)
-  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;tex.wrapS=T.RepeatWrapping
-  kitCache.set(key,tex)
-  return tex
 }
 
 export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,variant=0}={}){
@@ -177,6 +203,10 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     return {s,thigh,shin,foot,upper,lower,hand,grip,tips,thumb}
   })
   const positions=[],weights=[],indices=[],coords=[],rgb=[],faces=[],seams=[],surface=[]
+  // Keep the untextured collar, cuffs, boot accents and socks in sync with
+  // the shirt. Record just those vertices and their baked shading once.
+  const kitVertices=colors[role].map(()=>[])
+  const sockRed=new T.Color(socks).r
   let materialId=0
   const tint=new T.Color()
   // Rows describe elliptical cross sections [height, half width, half depth, depth offset, horizontal offset, ambient multiplier].
@@ -193,7 +223,14 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
           const [b1,b2,t]=bind
           indices.push(b1.idx,b2.idx,0,0);weights.push(1-t,t,0,0)
         }else{indices.push(bind.idx,0,0,0);weights.push(1,0,0,0)}
-        tint.set(p.c).multiplyScalar(max(.014,p.m))
+        const light=max(.014,p.m)
+        if(!uv&&materialId===0){
+          const slot=colors[role].indexOf(p.c)
+          if(slot>=0)kitVertices[slot].push(rgb.length/3,light)
+          // The two raised panels of sock yarn are pre-tinted in boots().
+          else if(p.c.isColor)kitVertices[6].push(rgb.length/3,light*p.c.r/sockRed)
+        }
+        tint.set(p.c).multiplyScalar(light)
         surface.push(materialId);rgb.push(tint.r,tint.g,tint.b);positions.push(p.x,p.y,p.z)
         if(uv)coords.push(...uv(u,height,j,p))
         else coords.push(.5,.006)
@@ -544,8 +581,31 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     N.fromBufferAttribute(normals,a).add(Q.fromBufferAttribute(normals,b)).normalize()
     normals.setXYZ(a,N.x,N.y,N.z);normals.setXYZ(b,N.x,N.y,N.z)
   }
-  const mat=new T.MeshStandardMaterial({vertexColors:true,map:kitTexture(role,name,number),roughness:.82})
-    // Rest-space shading keeps the stubble, skin and textile weave attached to
+  // Repaint in place when changing teams so an entire season still uses
+  // one skinned mesh and a single 1K texture per visible player.
+  const c=document.createElement('canvas')
+  c.width=c.height=1024
+  const map=new T.CanvasTexture(c)
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.wrapS=T.RepeatWrapping
+  const mat=new T.MeshStandardMaterial({vertexColors:true,map,roughness:.82})
+  let currentTeam
+  function setKit(team=role){
+    if(currentTeam===team)return
+    const label=team==='MUN'&&number===10?'VALE':name
+    paintKit(c,team,role,label,number)
+    map.needsUpdate=true
+    const attr=geom.attributes.color
+    kitVertices.forEach((points,slot)=>{
+      tint.set(colors[team][slot])
+      for(let i=0;i<points.length;i+=2){
+        const m=points[i+1]
+        attr.setXYZ(points[i],tint.r*m,tint.g*m,tint.b*m)
+      }
+    })
+    attr.needsUpdate=true
+    currentTeam=team
+  }
+  // Rest-space shading keeps the stubble, skin and textile weave attached to
   // the rig even through large twists. No changes to the scene lights needed.
   mat.onBeforeCompile=shader=>{
     const varying='varying vec3 vSkinPos; varying float vSurface;\n'
@@ -923,5 +983,5 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     const hands=limbs.map(arm=>arm.hand.localToWorld(new T.Vector3(0,-.08,0)))
     return hands[0].lerp(hands[1],.5)
   }
-  return {root,pose,gloves}
+  return {root,pose,gloves,setKit}
 }

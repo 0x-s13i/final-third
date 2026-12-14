@@ -147,11 +147,11 @@ async function run(page) {
   await boot()
   assert.equal(await visible('#duel'), false)
   assert.equal(await visible('#tutorial'), false)
-  assert.equal(await text('#league'), 'cup / quarter-final / pro')
+  assert.equal(await text('#league'), 'survival / 1 of 4 / pro')
   assert.equal(await text('#chance'), 'chance 01 / 05')
   assert.equal(await text('#home'), '0')
   assert.deepEqual(errors, [])
-  console.log('PASS — pause preserves the duel, auto-repeat cannot win, reload restores the untouched cup')
+  console.log('PASS — pause preserves the duel, auto-repeat cannot win, reload restores the untouched season')
 }
 
 ;(async () => {

@@ -1,3 +1,5 @@
+import {fixtures,newSeason,finishMatch,seasonStatus,TARGET} from './season.js'
+import {seasonPanel,matchStakes} from './campaign.js'
 import {createView} from './render.js'
 import {createSound} from './sound.js'
 import {types,rounds,mins,schedule,opponents,shotPath,resolve,clamp} from './football.js'
@@ -10,24 +12,33 @@ const {min,max,abs,round,hypot}=Math
 const sound=createSound()
 const storeKey='final-third.cup.v3'
 const newCup=(round=0)=>({round,index:0,home:0,retries:1})
-let career={goals:0,shots:0,assists:0,cups:0,best:0,streak:0,cup:newCup(),muted:false,habit:0}
+let career={mode:'season',season:newSeason(),goals:0,shots:0,assists:0,cups:0,best:0,streak:0,cup:newCup(),muted:false,habit:0}
 try{let d=JSON.parse(localStorage.getItem(storeKey));if(d&&d.cup&&d.cup.round>=0&&d.cup.round<3)Object.assign(career,d)}catch{}
 // Difficulty is session-only. Discard both legacy difficulty fields on load.
 let sessionLevel='Pro'
 delete career.elite
 delete career.level
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(career))}catch{}}
-let cup=career.cup,practice=-1,seed=0,s,cam=0,menu=false,selected=0,post=null,notice,view,prior=0
-cup.retries??=1
-let suspendedCup=null,lessonReturn=null,welcome=false
+// Keep the old Cup save intact when an existing player starts the story.
+let survival=career.mode!=='cup'
+let match=survival?career.season:career.cup,practice=-1,seed=0,s,cam=0,menu=false,selected=0,post=null,notice,view,prior=0
+career.cup.retries??=1
+let otherMatch=null
+let suspendedMatch=null,lessonReturn=null,welcome=false
 const held=new Map()
 const arrow=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown']
-const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','Escape',...types.map((_,i)=>'Digit'+(i+1))]
-const canRetry=()=>isPractice()||cup.retries>0
+const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','KeyK','KeyB','Escape',...types.map((_,i)=>'Digit'+(i+1))]
+const canRetry=()=>isPractice()||match.retries>0
 const pad=n=>String(n).padStart(2,'0')
 const isPractice=()=>practice>=0
-const typeNow=()=>isPractice()?practice:cup.index===5?2:schedule[cup.round][cup.index]
-const homeNow=()=>cup.home+Number(!isPractice()&&s.counted&&s.r?.type==='Goal')
+const fixture=()=>fixtures[min(match.round,fixtures.length-1)]
+const typeNow=()=>isPractice()?practice:survival?fixture().types[match.index]:match.index===5?2:schedule[match.round][match.index]
+const playLabel=()=>survival?'Play season':'Play cup'
+function dress(){
+  s.c.season=survival
+  s.c.opponent=survival?fixture().code:null
+}
+const homeNow=()=>match.home+Number(!isPractice()&&s.counted&&s.r?.type==='Goal')
 function hint(keys,desc){
   const caps=keys.split(' ').map(key=>{
     let direction='←→↑↓'.includes(key)
@@ -40,16 +51,16 @@ function message(t){
   clearTimeout(notice);text('toast',t);show('toast',true)
   notice=setTimeout(()=>show('toast',false),1350)
 }
-function setup(type=typeNow(),variation=isPractice()?seed:(cup.round+career.cups*2+(cup.index===5?1:0))%6){
+function setup(type=typeNow(),variation=isPractice()?seed:survival?match.round:(match.round+career.cups*2+(match.index===5?1:0))%6){
   held.clear()
-  s=createPlay(type,variation,isPractice()?0:cup.round,sessionLevel,career.habit)
+  s=createPlay(type,variation,isPractice()?0:min(2,match.round),sessionLevel,career.habit)
+  dress()
   s.cam=cam
   if(type===4||s.c.pass)s.active=true
   show('toast',false)
   refresh()
 }
-// The first-visit controls are an invitation. The cup remains the only
-// saved mode, even if someone reloads halfway through the guided kick.
+// The invitation, drills and guided shot never replace a saved match.
 function dismissWelcome(){
   if(!welcome)return
   welcome=false
@@ -67,6 +78,7 @@ function startLesson(){
   practice=0;seed=0;cam=0
   held.clear();show('toast',false)
   s=createPlay(0,0,0,sessionLevel,0)
+  dress()
   s.cam=0
   s.lesson={step:1,target:{x:-4.84,y:1.55,z:0}}
   refresh()
@@ -79,11 +91,12 @@ function finishLesson(restoreMenu=true){
   refresh()
   if(restoreMenu&&previous.fromMenu)openMenu(previous.selected)
 }
-function playCup(){
+function playMatch(){
   dismissWelcome()
   if(s.lesson)finishLesson(false)
   if(post)closePost()
-  if(menu||isPractice())pick(1)
+  if(isPractice())pick(1)
+  else if(menu)closeMenu()
 }
 function coach(title,copy){
   text('lessonTitle',title)
@@ -91,7 +104,7 @@ function coach(title,copy){
 }
 function lessonHud(){
   const step=s.lesson.step,complete=s.stage==='result'
-  const resume=lessonReturn.fromMenu?'Back to menu':lessonReturn.practice>=0?'Resume practice':'Play cup'
+  const resume=lessonReturn.fromMenu?'Back to menu':lessonReturn.practice>=0?'Resume practice':playLabel()
   show('tutorial',complete||s.stage==='aim'||!!s.spin?.open)
   text('lessonExitText',lessonReturn.fromMenu||lessonReturn.practice>=0?'Back':'Exit')
   text('lessonStep',complete?'Complete':step+' / 3')
@@ -99,7 +112,7 @@ function lessonHud(){
     el.className=complete||i<step-1?'done':i===step-1?'active':''
   })
   if(complete){
-    coach('Ready to play','Press P to play the cup. In a match, release in green and hold an arrow right away for a stronger bend.')
+    coach('Ready to play','Press P to return to your match. Release in green and hold an arrow right away for a stronger bend.')
   }else if(step===1){
     coach('Aim around the wall','Hold ← to move the white ring onto the gold target outside the left post.')
   }else if(step===2){
@@ -109,7 +122,7 @@ function lessonHud(){
   }
   $('hints').innerHTML=complete?hint('Space',resume)+hint('R','Repeat lesson'):
     step===1?hint('← →','Aim')+hint('↑ ↓','Height'):hint('Space','Hold · release in green')
-  text('rightHints',complete?'No cup chance used':'No timer · No cup chance used')
+  text('rightHints',complete?'No chance used':'No timer · No chance used')
 }
 function lessonAim(){
   const {aim,lesson}=s,{target}=lesson
@@ -149,12 +162,27 @@ function duelHud(){
 }
 function refresh(){
   const {stage,c,pass,r}=s,pr=isPractice(),start=stage==='setup',aim=stage==='aim',finished=stage==='result'
-  const golden=cup.index===5
+  const golden=match.index===5
   const score=pr?Number(s.counted&&r?.type==='Goal'):homeNow()
-  text('home',score);text('away',pr?0:cup.round+1);text('opp',pr?'ALB':opponents[cup.round])
-  text('minute',pr?'∞':golden?'PK':mins[cup.round][cup.index]+'′')
-  text('league',(s.lesson?'Guided kick':pr?'Training ground':'Cup  /  '+rounds[cup.round])+'  /  '+c.level)
-  text('chance',s.lesson?'Tutorial':pr?'Practice   /   '+pad(c.type+1):golden?'Deciding penalty':'Chance  '+pad(cup.index+1)+'  /  05')
+  const game=survival&&fixture(), inLeague=survival&&!pr
+  const opponent=game?game.code:pr?'ALB':opponents[match.round]
+  $('hud').classList.toggle('united',survival)
+  $('hud').dataset.opponent=opponent
+  text('team',survival?'MUN':'RIV')
+  text('home',score);text('away',pr?0:game?game.away:match.round+1);text('opp',opponent)
+  text('minute',pr?'∞':golden?'PK':(game?game.minutes:mins[match.round])[match.index]+'′')
+  const competition=inLeague?'Survival  /  '+(match.round+1)+' of '+fixtures.length:'Cup  /  '+rounds[match.round]
+  text('league',(s.lesson?'Guided kick':pr?'Training ground':competition)+'  /  '+c.level)
+  text('exitLabel',playLabel())
+  show('survival',inLeague)
+  if(inLeague){
+    const status=seasonStatus(match)
+    text('place',status.position+'th')
+    text('points',status.points+' / '+TARGET+' pts')
+    text('stakes',matchStakes(status,game,score,match.index+Number(!!s.counted)))
+    show('stakes',!welcome)
+  }
+  text('chance',s.lesson?'Tutorial':pr?'Practice   /   '+pad(c.type+1):golden?'Deciding penalty':'Chance  '+pad(match.index+1)+'  /  05')
   text('type',start?types[c.type]:stage==='serve'?'Incoming':pass?(pass.loft?'Header':'Volley'):types[c.type])
   text('metres',round(start?pass.range:hypot(s.a.z,s.a.x))+' m')
   show('mode',aim||start||stage==='serve')
@@ -183,7 +211,7 @@ function refresh(){
     start?hint('← →','Runner')+hint('↑ ↓','Delivery')+shoot:
     stage==='serve'?(pass.duelEligible?hint('Space','Corner duel · One tap per green zone'):pass.cut?'':hint('Space','Hold to prepare your finish')):
     s.replay?hint('Space','End replay'):
-    hint('Space',pr?'New setup':cup.index>=4?'Continue':'Next chance')+
+    hint('Space',pr?'New setup':match.index>=4?'Continue':'Next chance')+
       (canRetry()?hint('R',pr?'Retry':'Retry · 1 left'):'')+(s.shot?hint('V','Replay'):'')
   $('hints').innerHTML=hints
   $('rightHints').innerHTML=(aim&&c.type===0?hint('T','Tutorial'):'')+((aim||start)?hint('X','Difficulty'):'')+hint('C','Camera')+hint('Esc','Menu')
@@ -279,7 +307,7 @@ function lose(type,tip,cut=null){
   s.charge=-1;held.clear();s.stage='loss'
   s.loss={type,tip,cut,time:0};s.r={type}
   s.counted=true;career.streak=0
-  if(!isPractice())cup.pending=0
+  if(!isPractice())match.pending=0
   save()
   sound.play(cut?.actor!=null?'block':'miss')
   refresh()
@@ -298,7 +326,7 @@ function countResult(){
     let good=s.r.type==='Goal'
     s.counted=true
     if(!s.lesson){
-      if(!isPractice())cup.pending=Number(good)
+      if(!isPractice())match.pending=Number(good)
       career.shots++
       career.habit=clamp(career.habit*.57+.43*Math.sign(s.shot.b.x),-1,1)
       if(good){career.goals++;career.streak++;career.best=max(career.best,career.streak);if(s.c.pass)career.assists++}
@@ -322,7 +350,7 @@ function result(){
 function retry(){
   if(!isPractice()){
     if(s.stage!=='result'||!canRetry()){message(canRetry()?'Retry after this chance':'No retries left this match');return}
-    cup.retries--;delete cup.pending;save()
+    match.retries--;delete match.pending;save()
   }
   const saved=s.aim,pass=s.pass,seed=s.c.seed,finishedMove=s.shot
   setup(s.c.type,seed)
@@ -334,18 +362,26 @@ function retry(){
 }
 function next(){
   if(isPractice()){seed=(seed+1)%6;setup();return}
-  delete cup.pending
-  cup.home=homeNow()
-  cup.index++
-  if(cup.index===5&&cup.home===cup.round+1){
+  delete match.pending
+  match.home=homeNow()
+  match.index++
+  if(survival&&match.index===5){
+    career.season=match=finishMatch(match)
+    career.matchReport=true
+    if(seasonStatus(match).outcome==='safe')career.escapes=(career.escapes||0)+1
+    post={report:true}
+    sound.play('whistle')
+    save();showPost();return
+  }
+  if(match.index===5&&match.home===match.round+1){
     setup()
     message('One penalty to win it');save();return
   }
-  if(cup.index>4){
-    let won=cup.home>cup.round+1
-    post={won,round:cup.round,score:cup.home,trophy:won&&cup.round===2}
+  if(match.index>4){
+    let won=match.home>match.round+1
+    post={won,round:match.round,score:match.home,trophy:won&&match.round===2}
     if(post.trophy)career.cups++
-    career.cup=cup=newCup(won?(cup.round+1)%3:cup.round)
+    career.cup=match=newCup(won?(match.round+1)%3:match.round)
     sound.play('whistle')
     showPost();save();return
   }
@@ -353,12 +389,69 @@ function next(){
 }
 function showPost(){
   show('overlay',true);show('hud',false)
+  if(post.table||post.report){
+    $('panel').className='campaign'
+    $('panel').innerHTML=seasonPanel(match,post.report,homeNow(),hint,soundLabel())
+    return
+  }
   $('panel').className='post'
   let title=post.trophy?'Cup winners!':post.won?'Through to the '+rounds[post.round+1]:'Full time'
   const trophy=post.trophy?'<svg width="92" height="86" viewBox="0 0 100 92" fill="none" stroke="#fbe48a" stroke-width="5" stroke-linejoin="round"><path d="M29 19H12Q12 46 35 46M71 19H88Q88 46 65 46M50 56V75M29 80H71"/><path fill="#db9d33" d="M26 10H74Q74 59 50 59Q26 59 26 10Z"/><path stroke="none" fill="#fff8bb" d="M50 19L54 29H65L56 35L60 46L50 39L40 46L44 35L35 29H46Z"/></svg>':''
   $('panel').innerHTML=trophy+'<div class="caption">'+rounds[post.round]+'</div><h1>'+title+'</h1><div class="row"><h2>RIV</h2><em class="num">'+post.score+' – '+(post.round+1)+'</em><h2>'+opponents[post.round]+'</h2></div><p>'+(post.trophy?'You won all three matches. Cups won · '+career.cups:post.won?'Get ready for the next round.':'Try this round again. You need '+(post.round+2)+' goals to go through.')+'</p><div class="bar">'+hint('Space',post.trophy?'New cup':post.won?'Next match':'Retry match')+hint('Esc','Menu')+hint('M',soundLabel())+'</div>'
 }
-function closePost(){post=null;show('overlay',false);show('hud',true);setup()}
+function closePost(){
+  const {table,report}=post
+  post=null;held.clear();show('overlay',false);show('hud',true)
+  if(table){refresh();return}
+  if(report){
+    delete career.matchReport
+    if(seasonStatus(match).outcome!=='live'){
+      career.season=match=newSeason()
+      welcome=true
+    }
+    save()
+  }
+  setup()
+}
+function showTable(){
+  if(menu)closeMenu()
+  parkCharge();held.clear()
+  post={table:true}
+  showPost()
+}
+// A result is saved at the instant the ball crosses the line. Consume it
+// once on return so refreshing a replay cannot add a goal or lose points.
+function loadMatch(){
+  setup()
+  if(survival&&(career.matchReport||seasonStatus(match).outcome!=='live')){
+    post={report:true};showPost()
+  }else if(match.pending!=null){
+    match.home+=match.pending
+    next()
+  }
+}
+function switchCompetition(){
+  dismissWelcome()
+  if(s.lesson)finishLesson(false)
+  if(isPractice())pick(1)
+  else if(menu)closeMenu()
+  parkCharge();held.clear()
+  const previous=otherMatch
+  otherMatch={s,post}
+  survival=!survival
+  career.mode=survival?'season':'cup'
+  match=career[career.mode]
+  post=null
+  show('overlay',false);show('hud',true)
+  if(previous){
+    s=previous.s;post=previous.post
+    s.cam=cam;setLevel(s,sessionLevel)
+    if(post)showPost()
+    else refresh()
+  }else loadMatch()
+  save()
+  if(!post)message(survival?'The Great Escape · B for table':'Cup run · K for United')
+}
 function parkCharge(){
   if(s.charge<0)return
   s.storedCharge=s.charge
@@ -373,22 +466,24 @@ function openMenu(row=isPractice()?1:0){
   paintMenu()
 }
 function paintMenu(){
-  const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to cup':'Cup run',...types,'Difficulty']
+  const mode=survival?'Season':'Cup'
+  const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to '+mode.toLowerCase():survival?'League table':'Cup run',...types,'Difficulty',survival?'Switch to Cup':'The Great Escape']
   const stat=(q,name)=>q+' '+name+(q===1?'':'s')
-  let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?(isPractice()?'P':rounds[cup.round]):i===8?'‹  '+sessionLevel+'  ›   ·   X':i-1)+'</span></div>').join('')
+  let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?(isPractice()?'P':survival?'B':rounds[match.round]):i===8?'‹  '+sessionLevel+'  ›   ·   X':i===9?'K':i-1)+'</span></div>').join('')
   const keys=[['← →   /   ↑ ↓','Initial aim & height'],['Space','Hold and release in green'],['←   /   →','Curl left or right after release'],['R   /   N','Retry / next practice setup'],['C   /   V','Camera / replay after shot'],['T   /   F','Tutorial / fullscreen'],['M',soundLabel()+' · Press M to '+(career.muted?'unmute':'mute')]]
   let how=[
     'Aim where the shot starts. Release Space in green, then tap ← to bend slightly left or → to bend right. Full curl can send it wide.',
-    'Press P to go straight back to your cup. Five attacks per round. A tie goes to a deciding penalty. You get one retry per match and unlimited practice.',
+    survival?'You need 37 points for safety. Win three points or draw for one. Press B to see the table and remaining fixtures. Each match gives you five attacks and a single retry.':'Press P to go straight back to your cup. Five attacks per round. A tie goes to a deciding penalty. You get one retry per match and unlimited practice.',
     'Aim just past the wall. Release Space in green, then press the arrow towards goal. Tap for a little bend or hold for more.',
     'The incoming ball keeps moving. Aim and release before the finish clock runs out.',
     'The keeper reads your body. Start towards one corner and switch while charging.',
     'Watch for an open runner. Choose ↑ for a header or ↓ for a volley. Time your cross, then charge again to finish.',
     'Cut across the box with A and D. Shoot before the defenders close in and the keeper narrows the angle.',
     'Hit a marked runner in the box to start a duel. Tap Space or Enter once in each green zone to break free, then charge your finish.',
-    ({Normal:'Normal gives you a longer clock and a wider green band.',Pro:'Pro gives you time to aim. Release in green for a clean strike.',Elite:'Elite has the shortest clocks, tightest timing and strongest keepers.'})[sessionLevel] + ' Use ← → to switch. Each launch starts on Pro.'
+    ({Normal:'Normal gives you a longer clock and a wider green band.',Pro:'Pro gives you time to aim. Release in green for a clean strike.',Elite:'Elite has the shortest clocks, tightest timing and strongest keepers.'})[sessionLevel] + ' Use ← → to switch. Each launch starts on Pro.',
+    survival?'Play the original knockout tournament with Riverton. Your United season will be saved.':'Take over Manchester United for the last four league matches. Your Cup run will be saved.'
   ][selected]
-  $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Play&nbsp; / &nbsp;Practice 1–6</div>'+body+'</div><div><div class="caption">Keyboard controls</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('↑ ↓','Choose')+hint('Enter',selected===8?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+stat(career.cups,'cup')+'</div></div>'
+  $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Play&nbsp; / &nbsp;Practice 1–6</div>'+body+'</div><div><div class="caption">Keyboard controls</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('↑ ↓','Choose')+hint('Enter',selected===8?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+(survival?stat(career.escapes||0,'escape'):stat(career.cups,'cup'))+'</div></div>'
 }
 function closeMenu(){
   menu=false;held.clear();show('overlay',false);show('hud',true);refresh()
@@ -396,7 +491,7 @@ function closeMenu(){
 function difficulty(direction=1){
   sessionLevel=levels[(levels.indexOf(sessionLevel)+direction+levels.length)%levels.length]
   const changed=setLevel(s,sessionLevel)
-  if(suspendedCup)setLevel(suspendedCup,sessionLevel)
+  if(suspendedMatch)setLevel(suspendedMatch,sessionLevel)
   sound.play('tick')
   if(menu)paintMenu()
   else {
@@ -407,17 +502,18 @@ function difficulty(direction=1){
 function pick(i){
   closeMenu()
   if(i===0||i===8)return
+  if(i===9){switchCompetition();return}
   if(i===1){
-    if(!isPractice())return
+    if(!isPractice()){if(survival)showTable();return}
     practice=-1
-    if(suspendedCup){
-      s=suspendedCup;suspendedCup=null
+    if(suspendedMatch){
+      s=suspendedMatch;suspendedMatch=null
       s.cam=cam;held.clear();refresh()
     }else setup()
   }else{
     if(!isPractice()){
       parkCharge()
-      suspendedCup=s
+      suspendedMatch=s
     }
     practice=i-2;seed=0;setup()
   }
@@ -474,7 +570,7 @@ $('soundSwitch').addEventListener('click',()=>{
   $('soundSwitch').blur()
   toggleSound()
 })
-for(const [id,action] of [['kickOff',playCup],['learnKick',startLesson],['cupExit',playCup],['lessonSkip',finishLesson]]){
+for(const [id,action] of [['kickOff',playMatch],['learnKick',startLesson],['cupExit',playMatch],['lessonSkip',finishLesson]]){
   $(id).addEventListener('click',()=>{
     $(id).blur()
     sound.unlock()
@@ -496,7 +592,17 @@ function down(event){
   }
   // Navigation is available at every step, even while waiting for curl,
   // in fullscreen where Esc may be consumed, and on the result screen.
-  if(k==='KeyP'){playCup();return}
+  if(k==='KeyK'){switchCompetition();return}
+  if(post?.report){
+    if(go||k==='KeyP')closePost()
+    return
+  }
+  if(post?.table){
+    if(go||['Escape','KeyP','KeyB','KeyH'].includes(k))closePost()
+    return
+  }
+  if(k==='KeyB'&&survival&&!isPractice()){showTable();return}
+  if(k==='KeyP'){playMatch();return}
   if(k==='KeyT'&&!post){
     if(s.lesson)finishLesson()
     else startLesson()
@@ -533,14 +639,14 @@ function down(event){
     }
     if(s.lesson.step===3){
       if(s.spin?.open&&k==='ArrowRight'){held.set(k,0);lessonCurl()}
-      else if(s.spin?.open&&!s.lesson.curlStarted)message('Press → to curl or P to play the cup')
+      else if(s.spin?.open&&!s.lesson.curlStarted)message('Press → to curl or P to return')
       return
     }
   }
   if(post){if(go)closePost();return}
   if(menu){
     if(k==='KeyX'||selected===8&&['ArrowRight','ArrowLeft'].includes(k)){selected=8;difficulty(k==='ArrowLeft'?-1:1);return}
-    if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?8:1))%9;paintMenu();sound.play('tick')}
+    if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?9:1))%10;paintMenu();sound.play('tick')}
     if(go)pick(selected)
     return
   }
@@ -696,14 +802,12 @@ window.addEventListener('blur',()=>{
 document.addEventListener('visibilitychange',()=>{sound.mute(career.muted||document.hidden);prior=performance.now()})
 window.addEventListener('pagehide',e=>{if(!e.persisted)sound.destroy()})
 function boot(){
-  view=createView();syncSound();setup()
-  if(cup.pending!=null){
-    cup.home+=cup.pending
-    next()
-  }
-  if(!post&&!career.tutorialDone&&!career.tutorialOffered){
-    // Even if storage is blocked, a reload must take the player to the cup.
-    welcome=!career.shots&&!cup.index&&!cup.round&&performance.getEntriesByType('navigation')[0]?.type!=='reload'
+  view=createView();syncSound();loadMatch()
+  if(survival&&!career.seasonIntroduced&&!post){
+    // Even returning Cup players get the story once. A reload always
+    // bypasses onboarding, including when the browser blocks storage.
+    welcome=!match.index&&!match.round&&performance.getEntriesByType('navigation')[0]?.type!=='reload'
+    career.seasonIntroduced=true
     career.tutorialOffered=true
     save()
     refresh()

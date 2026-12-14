@@ -1,15 +1,15 @@
 <!doctype html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Final Third — Cup Nights</title>
-<meta name="description" content="Take free kicks, strike volleys and chase the cup in a 3D football game. Play in your desktop browser with a keyboard.">
+<title>Final Third — The Great Escape</title>
+<meta name="description" content="Manchester United are bottom. Take five chances per match and find seven points in four games to keep them up. Play in your desktop browser with a keyboard.">
 <meta name="theme-color" content="#071122">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Final Third — Cup Nights">
-<meta property="og:description" content="Five chances. Three knockout rounds. Curl free kicks, meet crosses and win the cup. Play on desktop with a keyboard.">
+<meta property="og:title" content="Final Third — The Great Escape">
+<meta property="og:description" content="Manchester United. Four games left. Can you earn seven points and escape relegation? Play on desktop with a keyboard.">
 <meta property="og:image" content="SHARE_IMAGE">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A Riverton player lines up a free kick under the floodlights.">
+<meta property="og:image:alt" content="A Manchester United player lines up a free kick under the floodlights.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%23071122'/%3E%3Cpath fill='%23d1ff47' d='M15 9H42L38 17H12ZM11 20H34L30 28H8ZM7 31H19L15 39H4Z'/%3E%3C/svg%3E">
 <style>
@@ -209,6 +209,89 @@ h2{font-size:1.72em}
 @media(max-height:540px){#panel:not(.post){font-size:clamp(10px,2.65vh,12px);padding:1em 1.75em}#panel .cols{margin:.75em 0}.keyline,.menurow{min-height:2.1em;padding:.25em .4em}#panel .bottom{padding-top:.78em}#panel h1{font-size:2.6em}#panel p{line-height:1.3}}
 @media(max-aspect-ratio:1/1){.wordmark{font-size:1.35em}.score{font-size:.77em}#meter{width:32vw;min-width:0}.title{font-size:7vw}#distance{display:none}.bar{flex-wrap:wrap;justify-content:center}#mode,#meter{bottom:16vh}.hint{font-size:.83em}.gaugeHead{font-size:.65em}}
 @media(max-width:570px) and (orientation:portrait){#panel:not(.post){font-size:clamp(10px,1.82vh,12px);padding:1.05em 1.45em}#panel .cols{grid-template-columns:1fr}#panel h1{font-size:2.3em}#panel .wordmark{display:none}#panel .caption{margin-bottom:.4em}#panel .bottom{gap:.8em;flex-wrap:wrap;padding-top:.75em}.keyline,.menurow{min-height:1.85em;padding:.2em .35em}}
+
+/* League broadcast and the match programme */
+#hud:not(.united) .muShield,.united .club:first-child svg:first-child,.united .league svg{display:none}
+.united .league:before{content:"";width:1.55em;height:.24em;background:#ff344d}
+#hud[data-opponent=WOL]{--trim:#ffbb37;--kit:#eda719;--dark:#201c1b}
+#hud[data-opponent=TOT]{--trim:#fff;--kit:#fff;--dark:#162042}
+#hud[data-opponent=NEW]{--trim:white;--kit:#10121b;--dark:#34383b}
+#hud .score .club:nth-child(3){border-color:var(--trim,#5bb3ff)}
+.club:nth-child(3) svg path:nth-child(2){fill:var(--kit,#2055b9)}
+.club:nth-child(3) svg path:nth-child(3){fill:var(--dark,#0e2457)}
+.club:nth-child(3) svg path:nth-child(4){fill:var(--trim,#b8f7fc)}
+#hud[data-opponent=TOT] .club:nth-child(3) svg path:nth-child(4){fill:#98b6ed}
+#survival{margin-top:.92em;width:fit-content;font-size:.95em}
+#survival>div:first-child{display:flex;align-items:center;gap:.78em;background:#061022ea;padding:.42em .8em;border-radius:4px;width:fit-content}
+#place{color:var(--green);font:italic 800 1.4em/1 Match;text-transform:uppercase}
+#points{white-space:nowrap}
+.tableKey{display:flex;align-items:center;border-left:1px solid #fff4;gap:.42em;padding-left:.9em;font-size:.9em;color:#deebff}
+#stakes{display:inline-block;color:white;background:#0a1529da;padding:.47em .83em;border-radius:3px;margin-top:.23em;font-size:.93em}
+#welcome{background:linear-gradient(142deg,#15263bf7 15%,#061020fa 75%);border-top-color:#ff3b4b;width:min(28em,40vw);padding:1.58em 1.68em 1.2em;bottom:6.6vh}
+#welcome h2{font-size:3.14em;white-space:nowrap}
+#welcome .caption{color:white;margin-bottom:.86em}
+#welcome .caption:before{background:#fc3c50}
+#welcome p{font-size:1.04em;margin:.65em 0 1em}
+#welcome .primer{margin:.84em 0 1.1em}
+#welcome .mission{display:flex;align-items:center;border-block:1px solid #ffffff2d;padding:.67em 0;gap:1em}
+.mission b{font:italic 800 1.65em/1 Match;text-transform:uppercase;white-space:nowrap}
+.mission b:last-child{padding-left:.67em;border-left:1px solid #ffffff40;color:var(--green)}
+.quickGuide{text-align:center;font-weight:500;font-size:.85em;color:#becde1;margin-top:1.1em}
+#panel.campaign{border-top-color:#f53648;width:min(93vw,54em);max-height:97vh;overflow-y:auto;pointer-events:auto}
+#panel.campaign .caption{margin-bottom:.62em}
+.campaign .scoreline{text-align:right}
+.campaign .scoreline span{display:block;margin-top:.42em}
+.campaign .scoreline h2{font-size:2em}
+.seasonSummary{display:flex;align-items:center;gap:1em;margin:1.32em 0 1.62em;padding:.8em 1em;background:#ffffff0e;border-radius:4px}
+.seasonSummary b{font:italic 800 1.72em/1 Match;text-transform:uppercase;color:var(--green)}
+.runMeter{height:.46em;background:#ffffff29;flex:1;overflow:hidden;transform:skew(-16deg)}
+.runMeter i{height:100%;display:block;background:var(--green)}
+.campaign .cols{grid-template-columns:1.14fr 1fr;gap:2.35em}
+.campaign table{border-collapse:collapse;width:100%}
+.campaign tr{border-bottom:1px solid #fff2}
+.campaign td,.campaign th{padding:.39em .56em;text-align:right}
+.campaign th:nth-child(2){text-align:left}
+.campaign th:first-child,.campaign td:first-child{width:2.2em;text-align:center}
+.campaign thead{color:#b2c3da;text-transform:uppercase;font-size:.84em}
+.campaign tr:nth-child(2){border-bottom:1px dashed #f94a60}
+.campaign tr.ourRow{background:#cb1a33;color:white}
+.fixture{display:grid;grid-template-columns:1.65em auto 3.15em 2.6em;gap:.4em;align-items:center;min-height:2.92em;border-bottom:1px solid #fff2}
+.fixture span:first-child,.fixture small{color:#a3b7cf;font-size:.84em}
+.fixture small{margin-left:.25em}
+.fixture.upNext{color:var(--green)}
+.form{text-align:center;font-size:.86em}
+.form.W{color:var(--green)}.form.L{color:#ff8590}
+#panel .nextStory{border-left:.21em solid var(--green);padding:.15em 0 .15em 1em;margin:1.4em 0 1.6em}
+#panel .nextStory p{margin:.25em 0 0;font-size:1.05em}
+#panel .nextStory .caption{margin:0}
+.campaign .bar{border-top:1px solid #fff3;padding-top:1.3em}
+#panel:not(.campaign){max-height:97vh;overflow-y:auto;pointer-events:auto}
+@media(max-height:640px) and (orientation:landscape), (max-width:960px) and (orientation:landscape){
+  #welcome{width:min(28em,43vw);padding:1.1em 1.25em;font-size:clamp(9px,min(1.55vw,2.3vh),13px);bottom:4vh}
+  #welcome h2{font-size:2.75em}
+  #welcome p{margin:.5em 0 .7em;line-height:1.28}
+  #welcome .mission{padding:.48em 0}
+  #panel.campaign,#panel:not(.campaign):not(.post){font-size:clamp(9px,2.12vh,13px);padding:1.38em 2em}
+  #survival{font-size:.84em}
+}
+@media(max-height:420px) and (orientation:landscape){
+  .quickGuide{display:none}
+  #welcome{padding:.85em 1em}
+  #welcome .primer{margin:.5em 0 .7em}
+  #panel.campaign .cols{margin:.7em 0}
+  .seasonSummary,#panel .nextStory{margin:.8em 0}
+  .campaign td,.campaign th{padding:.3em}
+  .fixture{min-height:2.5em}
+}
+@media(orientation:portrait){
+  #welcome{width:min(92vw,30em);bottom:3.7vh;font-size:min(3.25vw,1.8vh,19px)}
+  #panel.campaign{font-size:min(3.3vw,1.55vh,19px)}
+  .campaign .mast h1{font-size:2.35em}
+  .campaign .scoreline h2{font-size:1.62em}
+  #panel.campaign .cols{grid-template-columns:1fr;gap:1.35em}
+  .fixture{min-height:2.4em}
+  #panel.campaign .wordmark{display:none}
+}
 </style>
 </head><body>
 <div class="full" id="loading"><div class="wordmark">Final&nbsp;<em>Third</em></div><span id="loadText" class="caption">Preparing the pitch</span></div>
@@ -217,13 +300,17 @@ h2{font-size:1.72em}
 <header>
 <div>
 <div class="score">
-<div class="club"><svg viewBox="0 0 40 48"><path fill="#fff5be" d="M1 6L20 1 39 6V24Q39 36 20 47Q1 36 1 24Z"/><path fill="#ea1c32" d="M4 8L20 4 36 8V24Q36 35 20 44Q4 35 4 24Z"/><path fill="#fff" d="M7 13L15 20 20 11 25 20 33 13 28 30 20 25 12 30ZM15 32L20 35 25 32 20 39Z"/></svg>RIV</div>
+<div class="club"><svg viewBox="0 0 40 48"><path fill="#fff5be" d="M1 6L20 1 39 6V24Q39 36 20 47Q1 36 1 24Z"/><path fill="#ea1c32" d="M4 8L20 4 36 8V24Q36 35 20 44Q4 35 4 24Z"/><path fill="#fff" d="M7 13L15 20 20 11 25 20 33 13 28 30 20 25 12 30ZM15 32L20 35 25 32 20 39Z"/></svg><svg class="muShield" viewBox="0 0 40 48" aria-hidden="true"><path fill="#ffda81" d="M1 6L20 1 39 6V24Q39 36 20 47Q1 36 1 24Z"/><path fill="#c5112b" d="M4 8L20 4 36 8V24Q36 35 20 44Q4 35 4 24Z"/><path d="M10 25V13L20 20L30 13V25M15 24V28Q20 35 25 28V24" stroke="#fff3c7" stroke-width="3.5" fill="none"/></svg><span id="team">MUN</span></div>
 <b><span id="home">0</span><i>–</i><span id="away">1</span></b>
 <div class="club"><span id="opp">ALB</span><svg viewBox="0 0 40 48"><path fill="#d8f7ff" d="M1 4H39V24Q39 38 20 47Q1 38 1 24Z"/><path fill="#2055b9" d="M4 7H36V24Q36 36 20 44Q4 36 4 24Z"/><path fill="#0e2457" d="M6 16H34V24Q34 35 20 41Q6 35 6 24Z"/><path fill="#b8f7fc" d="M6 19L20 11 34 19 34 23 20 16 6 23ZM9 30L20 22 31 30 28 33 20 27 12 33Z"/></svg></div>
 <div class="time" id="minute">18′</div>
 </div>
 <div class="league"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round"><path d="M6 3H18Q18 15 12 15Q6 15 6 3ZM6 5H2Q2 11 8 11M18 5H22Q22 11 16 11M12 15V20M7 21H17"/></svg><span id="league"></span></div>
-<button id="cupExit" class="navAction primary" type="button" aria-keyshortcuts="P" hidden><kbd>P</kbd> Play cup</button>
+<div id="survival" hidden>
+<div><b id="place"></b> <span id="points"></span> <span class="tableKey"><kbd>B</kbd> Table</span></div>
+<div id="stakes"></div>
+</div>
+<button id="cupExit" class="navAction primary" type="button" aria-keyshortcuts="P" hidden><kbd>P</kbd> <span id="exitLabel">Play season</span></button>
 </div>
 <div>
 <div class="wordmark"><svg viewBox="0 0 38 29"><path fill="#d1ff47" d="M9 1H38L35 8H6ZM5 11H28L25 18H2ZM1 21H16L13 28H0Z"/></svg>Final&nbsp;<em>Third</em></div>
@@ -234,13 +321,16 @@ h2{font-size:1.72em}
 </div>
 </header>
 <section id="welcome" aria-labelledby="kickOffTitle" hidden>
-<div class="caption">How to play</div>
-<h2 id="kickOffTitle">Your first kick</h2>
-<p>Aim with the arrow keys. Hold Space and release in green to shoot. Press ← or → after release to curl the ball.</p>
+<div class="caption">Manchester United &nbsp; / &nbsp; Story mode</div>
+<h2 id="kickOffTitle">The Great <em>Escape</em></h2>
+<p>United are bottom. Everton lead at Old Trafford. At half-time, Joshua Zirkzee makes way for you, United’s new No. 10.</p>
+<div class="mission"><b>4 games</b><b>7 points needed</b></div>
+<p class="primer">Five chances per match. Win for 3 points, draw for 1. Reach <strong>37 points</strong> to stay up.</p>
 <div class="actions">
-<button id="kickOff" class="navAction primary" type="button" aria-keyshortcuts="Enter Space P"><kbd>ENTER</kbd> Play cup</button>
+<button id="kickOff" class="navAction primary" type="button" aria-keyshortcuts="Enter Space P"><kbd>ENTER</kbd> Kick off</button>
 <button id="learnKick" class="navAction" type="button" aria-keyshortcuts="T"><kbd>T</kbd> Tutorial</button>
 </div>
+<div class="quickGuide">Arrows to aim &nbsp; · &nbsp; Release Space in green &nbsp; · &nbsp; ← → to curl</div>
 </section>
 <section id="tutorial" aria-labelledby="lessonTitle" hidden>
 <div class="lessonHead">

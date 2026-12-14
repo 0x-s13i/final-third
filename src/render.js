@@ -75,6 +75,7 @@ export function createView(){
   const ground=createStadium(scene,renderer)
   const net=makeGoal(scene);makeGoal(scene,true)
   const ball=football(scene),shadow=blob(scene,.45)
+  let opponent
   function person(role,number,name,variant){
     let o=createPlayer({role,number,name,variant})
     scene.add(o.root)
@@ -82,6 +83,8 @@ export function createView(){
     o.at=(p,ang,prefs={})=>{
       o.root.visible=!!p
       if(!p){o.shadow(null);return}
+      const team=role==='attacker'?'MUN':role==='defender'?opponent:opponent==='WOL'?'green':'keeper'
+      o.setKit(opponent?team:role)
       o.root.position.copy(p)
       o.root.rotation.y=ang
       o.shadow(p)
@@ -89,7 +92,10 @@ export function createView(){
     }
     return o
   }
-  const players=[person('attacker',10,'SILVA',0),person('attacker',9,'COSTA',3),person('attacker',7,'JAMES',2)]
+  const squad=[person('attacker',10,'SILVA',0),person('attacker',9,'COSTA',3),person('attacker',7,'JAMES',2)]
+  // In the league the No.10 always makes the selected run. The winger
+  // delivers from the flag, while the other forward takes the spare lane.
+  const near=[squad[2],squad[0],squad[1]],far=[squad[2],squad[1],squad[0]]
   const defense=[4,8,5,3,6,11,15,22].map((n,i)=>person('defender',n,['RIOS','ADAMS','CARR','LEE','YOUNG','DEAN','REIS','WILSON'][i],i===0?12:i===1?11:(i+1)%7))
   const keeper=person('keeper',1,'SANTOS',6)
   let clock=0,w,h,dpr
@@ -274,8 +280,9 @@ export function createView(){
   function draw(s,dt){
     if(innerWidth!==w||innerHeight!==h)resize()
     clock+=dt
-    ground.update(clock)
     let {c,pass,shot,r,a}=s
+    opponent=c.season?(c.opponent||'EVE'):null
+    ground.update(clock,opponent)
     if(pass?.cut)a={...pass.runEnd[pass.receiver],y:pass.loft?1.86:.74}
     let t=shot?s.t:-s.wind
     const failure=s.loss
@@ -284,6 +291,7 @@ export function createView(){
     let passTime=!pass?0:s.pt+clamp((t+s.wind)/s.wind)*(pass.duration-s.pt)
     const pp=pass?clamp(passTime/pass.duration):0,air=!!pass,head=air&&pass.loft
     let shooter=c.pass?pass.receiver+1:0,passer=c.pass?0:2
+    const players=c.season&&c.pass?(pass.receiver?far:near):squad
     const runT=clamp((t+s.wind)/(s.wind-.13))
     let made=r&&r.type==='Goal',elapsed=shot?t-r.t:-1
     // Let the scorer begin the fist pump as the camera cuts back. Teammates

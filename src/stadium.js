@@ -308,8 +308,7 @@ function standsTexture() {
   });
 }
 
-function boardTexture() {
-  return paint(2048,768,(ctx,w,h)=>{
+function boardArtwork(ctx,w,h,opponent) {
     const brands=[
       ['#063c9b','#8af7ff','VELOCITY   ✦   VELOCITY'],
       ['#121627','#f8fbff','FINAL  THIRD'],
@@ -318,6 +317,14 @@ function boardTexture() {
       ['#101d36','#206784','◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆'],
       ['#101d36','#39608c','/    /    /    /    /    /    /    /    /    /    /    /    /    /'],
     ];
+    if(opponent){
+      const home=opponent==='WOL'?['#ffc426','#1b1720','WOLVERHAMPTON']:
+        opponent==='TOT'?['#172448','#fafaff','TOTTENHAM']:
+        ['#c81228','#fffdf7','MANCHESTER UNITED'];
+      brands[0]=['#0d1222','#fff6e8','THE GREAT ESCAPE'];
+      brands[2]=home;
+      brands[4]=[home[0],home[1],'◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆    ◆'];
+    }
     brands.forEach(([bg,fg,name],idx)=>{
       const y=idx*128;
       ctx.fillStyle=bg; ctx.fillRect(0,y,w,128);
@@ -339,7 +346,6 @@ function boardTexture() {
     ctx.fillStyle='rgba(18,23,43,.18)';
     for(let y=0;y<h;y+=4)ctx.fillRect(0,y,w,1);
     for(let x=0;x<w;x+=5)ctx.fillRect(x,0,1,h);
-  });
 }
 
 // A pool of long-lens photographers on the goal line, stewards and TV crews.
@@ -461,9 +467,19 @@ function mediaPool(scene){
 }
 
 
+// Shared colour for the home end. In away fixtures keep the travelling
+// supporters in red above the far corner. The atlas includes skin and hair,
+// so only the saturated reds of the original shirts and scarves change.
+const homeEnd=`
+  uniform vec4 homeDye;
+  vec3 homeShirt(vec3 c){
+    float red=step(max(c.g,c.b)*3.5+.04,c.r)*step(c.g*.7,c.b);
+    return mix(c,homeDye.rgb*c.r,red*homeDye.a);
+  }
+`;
 // The first rows nearest the pitch have full volumes and articulated arms.
 // One indexed body is shared across the entire crowd, culled in blocks of seats.
-function supporters(scene,clock) {
+function supporters(scene,clock,homeDye) {
   const vertices=[],indices=[],shading=[];
   // Each cross-section gives height, half width, depth, lateral offset,
   // forward offset and the amount of overhead light that reaches it.
@@ -496,8 +512,8 @@ function supporters(scene,clock) {
   const body=new T.Float32BufferAttribute(vertices,3),values=new T.Float32BufferAttribute(shading,3);
   const index=new T.Uint16BufferAttribute(indices,1);
   const mat=new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{elapsed:clock},
-    vertexShader:`
+    side:T.DoubleSide,uniforms:{elapsed:clock,homeDye},
+    vertexShader:homeEnd+`
       uniform float elapsed;
       attribute vec3 shading;
       attribute vec4 seat;
@@ -527,6 +543,7 @@ function supporters(scene,clock) {
         p.xz=rot*p.xz+seat.xz;
         p.y+=seat.y;
         vec3 dye=shading.x<.5?vec3(.018,.025,.057):shading.x<1.5?shirt.rgb:shading.x<2.5?complexion.rgb:hair.rgb;
+        if(shading.x==1.&&!(seat.z>110.&&seat.x>0.))dye=homeShirt(dye);
         float zone=cos(p.x*.47+p.z*.26)*.16+.79+sin(p.z*.43-p.y*.71)*.17;
         // A camera phone or a sponsor panel lights the occasional coat.
         float fleck=clamp(.69+.5*cos(seed*13.)+.19*sin(seed*2.8),.34,1.4);
@@ -580,8 +597,8 @@ function supporters(scene,clock) {
   return {seat,finish};
 }
 
-function stadiumBowl(scene,clock) {
-  const fans=supporters(scene,clock);
+function stadiumBowl(scene,clock,homeDye) {
+  const fans=supporters(scene,clock,homeDye);
   const rand=randomGenerator(8367);
   const structure=batch(),ads=batch(true),crowd=batch(true,true),effects=batch(true),flashes=batch(true);
   const {panel,quad}=structure;
@@ -770,7 +787,7 @@ function stadiumBowl(scene,clock) {
   fans.finish();
   structure.addTo(scene);
   mediaPool(scene);
-  const board=boardTexture();board.anisotropy=4;
+  const board=paint(2048,768,boardArtwork);board.anisotropy=4;
   const led=ads.addTo(scene,{map:board});
   led.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -786,15 +803,19 @@ function stadiumBowl(scene,clock) {
   const audience=crowd.addTo(scene,{map:standsTexture(),alphaTest:.32});
   audience.onBeforeCompile=shader=>{
     shader.uniforms.elapsed=clock;
-    shader.vertexShader='attribute vec2 wave; uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.homeDye=homeDye;
+    shader.vertexShader='attribute vec2 wave; uniform float elapsed; varying float awayEnd;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
+      awayEnd=step(110.,position.z)*step(0.,position.x);
       float sideLight=sin(position.x*.85+position.y*.37+position.z*.4)*.16;
       float overhead=.69+.18*cos(position.y*.83)+sideLight;
       vColor.rgb*=vec3(.74,.89,1.07)*overhead*.59;
       transformed.y+=wave.x*sin(wave.y+elapsed*(3.5+wave.y*.4));
       transformed.x+=wave.x*cos(wave.y+elapsed*3.8)*.68;`);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-      diffuseColor*=texture2D(map,vMapUv,.94);
+    shader.fragmentShader=homeEnd+'varying float awayEnd;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec4 supporter=texture2D(map,vMapUv,.94);
+      supporter.rgb=mix(homeShirt(supporter.rgb),supporter.rgb,awayEnd);
+      diffuseColor*=supporter;
       diffuseColor.rgb+=vec3(.002,.004,.013);`);
   };
   const flare=flashes.addTo(scene,{map:lightTexture,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,forceSinglePass:true});
@@ -810,11 +831,22 @@ function stadiumBowl(scene,clock) {
     `);
   };
   effects.addTo(scene,{map:lightTexture,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,forceSinglePass:true});
+  let fixture=null;
+  return opponent=>{
+    if(opponent===fixture)return;
+    fixture=opponent;
+    if(opponent==='WOL')homeDye.value.set(1.19,.57,.025,1);
+    else if(opponent==='TOT')homeDye.value.set(.97,1.,1.06,1);
+    else homeDye.value.set(0,0,0,0);
+    const c=board.image;
+    boardArtwork(c.getContext('2d'),c.width,c.height,opponent);
+    board.needsUpdate=true;
+  };
 }
 
 // The four corner pennants and the flags in the home end share a fabric
 // mesh and a light wind. Each pole is fixed while the free edge ripples.
-function flags(scene,clock) {
+function flags(scene,clock,homeDye) {
   const poles=batch(),pos=[],indices=[],colors=[],wave=[];
   function flag(x,y,z,angle,height,w,h,style) {
     const dirX=Math.cos(angle),dirZ=Math.sin(angle);
@@ -856,8 +888,12 @@ function flags(scene,clock) {
   const fabric=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   fabric.onBeforeCompile=shader=>{
     shader.uniforms.elapsed=clock;
-    shader.vertexShader='attribute vec4 cloth; uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.homeDye=homeDye;
+    shader.vertexShader=homeEnd+'attribute vec4 cloth; uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
+      if(homeDye.a>.5&&cloth.w>1.&&!(position.z>110.&&position.x>0.)){
+        vColor.rgb=vColor.g>.12?vec3(.012,.022,.055):homeShirt(vColor.rgb);
+      }
       float curl=cloth.x*8.+cloth.y*.43+cloth.z-elapsed*3.04;
       float breeze=sin(curl)*cloth.x*cloth.w;
       transformed.y+=breeze*.059-.136*cloth.x*cloth.w;
@@ -869,10 +905,10 @@ function flags(scene,clock) {
 }
 
 export function createStadium(scene,renderer) {
-  const clock={value:0};
+  const clock={value:0},homeDye={value:new T.Vector4(0,0,0,0)};
   lighting(scene);
   pitch(scene);
-  stadiumBowl(scene,clock);
-  flags(scene,clock);
-  return {update(time){clock.value=time;}};
+  const setFixture=stadiumBowl(scene,clock,homeDye);
+  flags(scene,clock,homeDye);
+  return {update(time,opponent){clock.value=time;setFixture(opponent);}};
 }
