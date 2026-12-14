@@ -11,8 +11,9 @@ function checkBall(p) {
   assert.ok(p.y >= .112 - 1e-8, 'Ball went through the pitch')
 }
 
+import {startDuel,tapDuel,advanceDuel} from './src/duel.js'
 import {beginCurl,turn,stepCurl} from './src/spin.js'
-import {levels,setLevel,createPlay,preview,deliver,receivePass,advancePlay,timing,takeShot} from './src/play.js'
+import {levels,setLevel,createPlay,preview,deliver,receivePass,advancePlay,timing,takeShot,beatMarker} from './src/play.js'
 // Simulate a player aiming, optionally cutting, then releasing once.
 // Crosses use an independent power input and can fail before the shot.
 export function attempt(type,seed,{round=0,level='Pro',away=0,x=3,y=1.2,bend=0,time=1.4,cut=0,adjust=0,power,receiver=0,loft=type===5,curve=0,serviceTime=1.15,passPower}={}){
@@ -114,6 +115,19 @@ test('A clean free kick tops 110 km/h, timing errors and pressure change the out
   assert.ok(elite.total<clean.s.total && timing(elite).radius<timing(clean.s).radius)
 })
 
+test('Pro leaves room for a human release and for repeating the guided shot',()=>{
+  for(const kind of [FREE,VOLLEY,PENALTY,CROSS,BREAKAWAY,CORNER]){
+    const s=createPlay(kind,0)
+    if(kind===VOLLEY)receivePass(s)
+    const {radius,duration}=timing(s)
+    assert.ok(2*radius*duration>=.28 && 2*radius*duration<=.32,types[kind])
+  }
+  for(const x of [-5.65,-5.5,-5.35])for(const power of [.69,.74,.79]){
+    const result=attempt(FREE,0,{x,y:1.55,bend:1,time:2.5,power})
+    assert.equal(result.type,'Goal')
+  }
+})
+
 test('A late feint fools a keeper who follows the first target', () => {
   const penalty=x=>{
     const s=createPlay(PENALTY,0)
@@ -133,9 +147,9 @@ test('Timing and curl decide whether the cross reaches a runner, a marker or the
   assert.equal(deliverAt(.75),undefined)
   assert.equal(deliverAt(1.25),'Intercepted')
   assert.equal(deliverAt(1.25,true),'Headed clear')
-  assert.equal(deliverAt(2.30,true,-1),'Claimed')
+  assert.equal(deliverAt(2.8,true,-1),'Claimed')
   assert.equal(deliverAt(.75,false,0,.08),'Short cross')
-  assert.equal(deliverAt(2.2,false,0,1),'Overhit cross')
+  assert.equal(deliverAt(2.8,false,0,1),'Overhit cross')
 })
 
 test('Loft, curl and runner selection change a delivery in flight', () => {
@@ -305,4 +319,97 @@ test('Long free kicks curl more than penalties, headers and late spin',()=>{
 test('Three levels and Pro as the default',()=>{
   assert.deepEqual(levels,['Normal','Pro','Elite'])
   assert.equal(createPlay(FREE,0).c.level,'Pro')
+})
+
+test('Both corner runners can beat their marker for headers and volleys on every setup',()=>{
+  for(const level of levels)for(let seed=0;seed<6;seed++)for(let round=0;round<3;round++){
+    for(const receiver of [0,1])for(const loft of [false,true]){
+      const s=createPlay(CORNER,seed,round,level)
+      Object.assign(s,{receiver,loft,active:true})
+      const {center,duration}=timing(s)
+      // Allow the runner time to reach a marked position before delivery.
+      advancePlay(s,center*duration)
+      while(!s.pass.duelEligible&&s.age<s.total)advancePlay(s,.1)
+      const label=[level,seed,round,receiver,loft?'header':'volley'].join(' / ')
+      assert.ok(s.age<s.total,label)
+      deliver(s,timing(s).center)
+      const pass=s.pass
+      assert.equal(pass.duelEligible,true,label)
+      assert.equal(pass.cut.actor,receiver)
+      assert.ok(pass.cut.u>=.8)
+      assert.equal(pass.cut.type,loft?'Headed clear':'Intercepted')
+      const marked=pass.back
+      startDuel(s)
+      const dt=1/[15,24,30,60,90,120][seed]
+      for(let frame=0;frame<5/dt&&s.stage==='duel';frame++){
+        advanceDuel(s,dt)
+        if(s.duel?.good&&s.duel.phase>=s.duel.center)tapDuel(s.duel)
+      }
+      assert.equal(s.stage,'serve',label)
+      const win=s.pt/pass.duration
+      assert.ok(win>.56&&win<=.771)
+      assert.equal(pass.cut,null)
+      assert.equal(pass.duelEligible,false)
+      assert.equal(beatMarker(s),false,'Cannot win the same corner twice')
+      // Preserve the run until the duel and match its animation on exit.
+      for(const u of [0,.56])assert.deepEqual(pass.back(receiver,u),marked(receiver,u))
+      assert.deepEqual(pass.back(receiver,win),pass.trail)
+      for(let i=0;i<s.c.backs.length;i++)if(i!==receiver){
+        assert.deepEqual(pass.back(i,1),marked(i,1))
+      }
+      const received=pass.back(receiver,1)
+      assert.ok(received.z>pass.b.z+.5,label)
+      const handoff=pass.back(receiver,1-.17/pass.duration)
+      near(handoff.x,received.x)
+      near(handoff.z,received.z)
+      receivePass(s)
+      assert.equal(s.stage,'aim')
+      near(s.c.backs[receiver].x,received.x)
+      near(s.c.defenders[receiver].z,received.z)
+      advancePlay(s,.6)
+      assert.ok(s.c.defenders[receiver].z>s.a.z)
+    }
+  }
+})
+
+test('Winning a marker cannot rescue a wayward corner, another interception or a keeper claim',()=>{
+  for(const [type,opts,actor] of [
+    [CROSS,{serviceTime:1.25},0],
+    [CORNER,{serviceTime:.85,loft:false,passPower:.825},0], // Beyond the runner
+    [CORNER,{serviceTime:1.95,loft:false},2], // Covering defender
+    [CORNER,{serviceTime:.95,receiver:1,loft:false},0], // Wrong marker
+    [CORNER,{serviceTime:1.45,loft:false,curve:-1},0], // Keeper behind the marker
+    [CORNER,{serviceTime:1.75,loft:false,curve:-1},-1], // Keeper claims it directly
+    [CORNER,{serviceTime:.95,receiver:1,loft:true},undefined] // Open lane
+  ]){
+    const {s}=attempt(type,0,opts)
+    const {cut}=s.pass
+    assert.equal(cut?.actor,actor)
+    assert.equal(s.pass.duelEligible,false)
+    s.pt=s.pass.duration*.65
+    assert.equal(beatMarker(s),false)
+    assert.equal(s.pass.cut,cut)
+  }
+})
+
+test('A wrong second tap or a missed second beat preserves the original clearance',()=>{
+  for(const doubleTap of [false,true]){
+    const s=createPlay(CORNER,0)
+    s.active=true
+    advancePlay(s,.85)
+    deliver(s,timing(s).center)
+    const pass=s.pass,cut=pass.cut
+    assert.ok(pass.duelEligible)
+    startDuel(s)
+    for(let i=0;i<120&&!s.duel.good;i++)advanceDuel(s,1/60)
+    tapDuel(s.duel)
+    assert.equal(s.duel.hits,1)
+    if(doubleTap)tapDuel(s.duel)
+    for(let i=0;i<140&&s.duel;i++)advanceDuel(s,1/60)
+    assert.equal(s.stage,'serve')
+    assert.equal(pass.duelLost,true)
+    assert.equal(pass.duelEligible,false)
+    assert.equal(pass.cut,cut)
+    assert.ok(s.pt<cut.u*pass.duration)
+  }
 })

@@ -12,6 +12,59 @@ const origin=point(0,0,0)
 function contact(a,yaw,air,head){
   const p=local(a,yaw,head?0:air?-.3:-.2,0,head?.25:air?.75:.34);p.y=0;return p
 }
+// A pitch-side insert while the corner is airborne. Stage the challenge in
+// the runner's frame so the two wings and both posts work identically.
+function cornerDuel(s,pp,p){
+  const {pass,duel:d,c}=s
+  const {hits,age,phase,elapsed,status}=d
+  const wing=c.s,yaw=-wing*.52,mark=pass.receiver
+  const won=status==='won',playing=status==='playing'
+  const outcome=playing?0:won?1:-1
+  const first=hits?ease(playing?phase/.21:1):0
+  const shoulder=hits===1?sin(PI*clamp((phase+elapsed)/.31)):0
+  const escape=playing?0:ease(elapsed/.56)
+  const contact=playing?0:sin(PI*clamp(elapsed/.29))
+  const pressure=.5+.5*sin(age*6.25-.7)
+  const push=sin(age*4.74)*.043+first*.082+shoulder*.049
+  const split=.329-.004*pressure+.052*shoulder+.105*contact
+  const anchor=local(pass.runEnd[mark],yaw,.31*wing,0,.99-.33*clamp((pp-.56)/.21))
+  function role(attacking){
+    const side=attacking?wing:-wing,leads=attacking===won
+    const sign=attacking?1:-1
+    const gain=sign*(first*.157+shoulder*.079+.45*escape*outcome)
+    const step=age*(attacking?7.2:6.66)+(attacking?1.16:3.53)
+    let pos=local(anchor,yaw,wing*push-side*split,0,.041*sin(step)-gain-.18*escape)
+    // The winner accelerates past the near shoulder. The beaten player
+    // plants, checks the stride and turns to give chase.
+    if(outcome&&leads){
+      const to=won?pass.runEnd[mark]:pass.back(mark,pp)
+      pos=blend(pos,to,ease((elapsed-.16)/.46))
+      pos.y=0
+    }
+    if(won&&!attacking&&pass.trail)pos=blend(pos,pass.trail,ease((elapsed-.16)/.39))
+    const release=playing?0:ease(elapsed/(leads?.39:.51))
+    const drive=leads?release:.48*ease((elapsed-.17)/.44)
+    const angle=yaw+side*(.094+.062*sin(step*.57))+
+      release*(leads?-.19*wing:-side*.31)
+    const ballAngle=face(pos,p)-angle
+    return {pos,angle,pose:{
+      ready:true,run:playing?0:drive,phase:step+sign*escape*1.55,
+      duel:{side,pressure,step,release,brace:1-release,
+        roll:sign*shoulder+contact*sign*outcome,
+        watch:clamp(atan2(sin(ballAngle),cos(ballAngle)),-.94,.94),
+        rise:clamp((p.y-1.55)*.105,.035,.28)}
+    }}
+  }
+  const attack=role(true),defend=role(false)
+  // Track at eye level on a shallow arc. Leave the bottom quarter below
+  // the studs for the timing controls, including during the break.
+  const centre=blend(attack.pos,defend.pos,.5-outcome*.18*escape)
+  const orbit=yaw+wing*(.17-.29*ease(age/2.7))
+  const shake=shoulder+.78*contact
+  const cam=local(centre,orbit,0,1.15+.063*cos(age*1.22)+.027*shake,-4.64+.18*ease(age/2.72)-.58*escape)
+  const focus=point(centre.x,.525+.018*shake,centre.z)
+  return {attack,defend,cam,focus,mark}
+}
 export function createView(){
   const canvas=document.getElementById('field'),aids=document.getElementById('aids'),g=aids.getContext('2d')
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
@@ -37,7 +90,7 @@ export function createView(){
     return o
   }
   const players=[person('attacker',10,'SILVA',0),person('attacker',9,'COSTA',3),person('attacker',7,'JAMES',2)]
-  const defense=[4,8,5,3,6,11,15,22].map((n,i)=>person('defender',n,['RIOS','ADAMS','CARR','LEE','YOUNG','DEAN','REIS','WILSON'][i],(i+1)%7))
+  const defense=[4,8,5,3,6,11,15,22].map((n,i)=>person('defender',n,['RIOS','ADAMS','CARR','LEE','YOUNG','DEAN','REIS','WILSON'][i],i===0?12:i===1?11:(i+1)%7))
   const keeper=person('keeper',1,'SANTOS',6)
   let clock=0,w,h,dpr
   function resize(){
@@ -49,7 +102,7 @@ export function createView(){
   }
   resize()
   // The live camera follows the axis between the spot and the centre of the goal.
-  function lens(s,p,progress,t){
+  function lens(s,p,progress,t,duel){
     const {a,c,pass}=s
     let focus=point(0,1.22,0)
     let aimAngle=face(a,origin)
@@ -61,8 +114,9 @@ export function createView(){
     let camFov=side?39:33
 
     let adjust=hypot(a.x,a.z)<12?1.02:1
-    let high=air?2.08:1.79
-    let dist=air?7.93:7.24
+    // Leave clear space above the kicker for the aiming reticle.
+    let high=air?2.08:c.type===0?2.14:1.79
+    let dist=air?7.93:c.type===0?7.61:7.24
     let cam=local(point(a.x,0,a.z),aimAngle,0,high,dist*adjust)
     let depth=hypot(cam.x,cam.z)
     focus.y=cam.y-depth*Math.tan(air?.129:.115)
@@ -154,7 +208,8 @@ export function createView(){
       focus.y=1.12
       camFov=31.5
     }
-    let ratio=Math.max(1,1.3/camera.aspect)
+    if(duel){cam=duel.cam;focus=duel.focus;camFov=34.5}
+    let ratio=Math.max(1,(duel?.8:1.3)/camera.aspect)
     camera.fov=2*Math.atan(Math.tan(camFov*PI/360)*ratio)*180/PI
     camera.position.copy(cam)
     camera.lookAt(v(focus))
@@ -193,8 +248,20 @@ export function createView(){
       const alpha=passMode?.87:clamp(1-r*1.3,.23,.98)
       dot(blend(a.p,b.p,t),size*(3.3-1.5*r),'rgba(255,255,255,'+alpha+')')
     }
+    // Mark the intended starting line, outside the wall, for the guided kick.
+    if(s.lesson?.step===1){
+      const target=screen(s.lesson.target),gold='#ffdd78'
+      g.strokeStyle=gold;g.lineWidth=2.5*size
+      g.beginPath();g.arc(target.x,target.y,(22+2*sin(clock*4))*size,0,2*PI);g.stroke()
+      dot(target,4*size,gold)
+      if(dest.x-target.x>82*size){
+        const x=target.x+(40+3*sin(clock*4))*size
+        g.beginPath();g.moveTo(x+7*size,target.y-7*size)
+        g.lineTo(x,target.y);g.lineTo(x+7*size,target.y+7*size);g.stroke()
+      }
+    }
     g.translate(dest.x,dest.y)
-    let col=passMode?path.cut?'#ffad64':lime:abs(path.b.x)<3.58&&path.at(1).y<2.34?lime:'#ff976f'
+    let col=s.lesson?(s.lesson.step===1?'#ffffff':lime):passMode?path.cut?'#ffad64':lime:abs(path.b.x)<3.58&&path.at(1).y<2.34?lime:'#ff976f'
     g.strokeStyle=col;g.lineWidth=2.4*size;g.beginPath();g.arc(0,0,rad*.7,0,PI*2);g.stroke()
     g.fillStyle=col+'38';g.fill()
     g.beginPath()
@@ -213,12 +280,15 @@ export function createView(){
     let t=shot?s.t:-s.wind
     const failure=s.loss
     const cut=failure?.cut,lossTime=failure?.time||0
-    let incoming=s.stage==='serve'||s.stage==='setup'||!!cut||failure?.type==='Time up'&&c.pass
+    let incoming=s.stage==='duel'||s.stage==='serve'||s.stage==='setup'||!!cut||failure?.type==='Time up'&&c.pass
     let passTime=!pass?0:s.pt+clamp((t+s.wind)/s.wind)*(pass.duration-s.pt)
     const pp=pass?clamp(passTime/pass.duration):0,air=!!pass,head=air&&pass.loft
     let shooter=c.pass?pass.receiver+1:0,passer=c.pass?0:2
     const runT=clamp((t+s.wind)/(s.wind-.13))
     let made=r&&r.type==='Goal',elapsed=shot?t-r.t:-1
+    // Let the scorer begin the fist pump as the camera cuts back. Teammates
+    // react earlier at slightly different times while the ball hits the net.
+    const celebrationTime=s.stage==='result'?1.08+s.celebration:max(0,elapsed)
     let reaction=ease(((failure?lossTime:elapsed)-.13)/.42)
     let p=shot&&t>=0?elapsed>=0?rebound(shot,r,elapsed):shot.at(t/shot.T):air?pass.at(pp):{...a}
     if(cut){
@@ -230,7 +300,8 @@ export function createView(){
     else if(failure?.type==='Tackled')p=point(a.x+4.5*c.s*lossTime,.112+.22*abs(sin(lossTime*10))*Math.exp(-2*lossTime),a.z-.48*lossTime)
     let progress=air?clamp(passTime/(pass.duration-.17)):1
     if(cut)progress=min(.93,progress)
-    lens(s,p,progress,t)
+    const duel=s.stage==='duel'?cornerDuel(s,pp,p):null
+    lens(s,p,progress,t,duel)
     const hit=made&&elapsed>=0
     let flytime=hit?(1.97-.47*min(1,r.p.y/2.5))*shot.T/shot.a.z:0
     net(hit?rebound(shot,r,flytime):null,elapsed-flytime,shot?.speed||0)
@@ -272,15 +343,16 @@ export function createView(){
     let stride=air&&passTime>0?clamp((1-progress)*5)*.65:0
     if(c.type===4&&s.active&&!failure)stride=.7*(1-runT)
     if(c.pass&&incoming&&passTime<=0&&s.active)stride=.21
-    players[shooter].at(posePos,mix(stance,kickAngle,ease(runT)),{
+    if(duel)players[shooter].at(duel.attack.pos,duel.attack.angle,duel.attack.pose)
+    else players[shooter].at(posePos,mix(stance,kickAngle,ease(runT)),{
       run:max(stride,.83*motion,s.move*(1-runT)),phase:air?pp*10.4+runT*3-.7+s.age*1.21:runT*6.08-.48+s.cut*3.33+(c.type===4?s.age*6.1:0),
       ready:(air||c.type===4)&&!shot,lean:s.direction*s.move*.58,
-      kick,volley:air&&!head,header:head,jump:posePos.y/.23,celebrate:made?reaction:0,despair:made?0:reaction})
+      kick,volley:air&&!head,header:head,jump:posePos.y/.23,celebrationTime:max(0,celebrationTime-.86)*.84,celebrate:made?reaction:0,despair:made?0:reaction})
     if(air){
       let angle=face(pass.a,pass.b)
       let pos=contact(pass.a,angle,false,false),behind=local(point(pass.a.x,0,pass.a.z),angle,c.type===5?-1.64*c.s:-1.04,0,c.type===5?1.01:1.48)
       let run=clamp((passTime+.73)/.59)
-      players[passer].at(blend(behind,pos,run**1.3),angle+.25*(1-run),{kick:clamp(.58+passTime/.58),phase:run*6.1-.48,run:.83*sin(run*PI),celebrate:made?reaction:0})
+      players[passer].at(blend(behind,pos,run**1.3),angle+.25*(1-run),{kick:clamp(.58+passTime/.58),phase:run*6.1-.48,run:.83*sin(run*PI),celebrationTime,celebrate:made?reaction:0})
     }
     for(let i=1;i<3;i++){
       if(i===shooter||air&&i===passer)continue
@@ -288,9 +360,13 @@ export function createView(){
       if(!p){players[i].at(null);continue}
       let advance=clamp(t+.3,0,1.6)
       let pt=c.pass&&incoming?pass.runner(i-1,pp):point(p.x,0,p.z+1.74*(air?1-progress:0)-1.78*advance)
-      players[i].at(pt,face(pt,origin),{phase:(advance+progress)*6.1+(incoming?s.age*3.17:0),run:min(.75,(advance>0||air&&progress<1&&passTime>0)?.68:incoming&&s.active?.34:0)*(1-reaction),celebrate:made?reaction:0})
+      players[i].at(pt,face(pt,origin),{phase:(advance+progress)*6.1+(incoming?s.age*3.17:0)+(duel?s.duel.age*2.8:0),run:duel?.34:min(.75,(advance>0||air&&progress<1&&passTime>0)?.68:incoming&&s.active?.34:0)*(1-reaction),celebrationTime:max(0,celebrationTime-i*.14),celebrate:made?reaction:0})
     }
     defense.forEach((actor,i)=>{
+      if(duel&&i===duel.mark){
+        actor.at(duel.defend.pos,duel.defend.angle,duel.defend.pose)
+        return
+      }
       const d=c.defenders[i]
       if(!d){actor.at(null);return}
       let pt=incoming?pass.back(i,pp):defPos(c,d,min(1.15,t))
@@ -321,7 +397,9 @@ export function createView(){
       save.z=mix(save.z,claim.p.z+.394*cos(direction),approach)
       save.y=.286*reachUp*max(0,cos(clamp(catchTime/.34,-1,1)*PI*.5))
     }
-    keeper.at(save,keeperYaw,{ready:true,catchBall,reachUp,run:sprint*.78,phase:passTime*10,jump:claim?save.y/.29:0,dive:save.dive||0,lean:save.lean||0,landing:dive?ease((t-r.k.contact)/.44):0,saveHeight:dive?shot.at(r.k.contact/shot.T).y:1})
+    const saveTarget=dive?shot.at(r.k.contact/shot.T):null
+    keeper.at(save,keeperYaw,{ready:true,catchBall,reachUp,saveTarget,
+      saveReach:dive?ease((t-r.k.contact+.31)/.31):0,run:sprint*.78,phase:passTime*10,jump:claim?save.y/.29:0,dive:save.dive||0,lean:save.lean||0,landing:dive?ease((t-r.k.contact)/.44):0,saveHeight:saveTarget?.y??1})
     if(claim&&catchTime>-.05){
       const caught=ball.position.lerp(keeper.gloves(),ease((catchTime+.05)/.1))
       shadow(caught,.112)
@@ -330,6 +408,7 @@ export function createView(){
     if(s.stage==='result'&&made)sharp=8.4
     if(s.replay)sharp=max(sharp,v(p).distanceTo(camera.position)+1.3)
     if(incoming)sharp=max(sharp,v(pass.b).distanceTo(camera.position)+1.3)
+    if(duel)sharp=v(duel.cam).distanceTo(v(duel.focus))+.34
     compose(scene,sharp,shot&&t>.01&&t<r.t?1:0)
     g.clearRect(0,0,w,h)
     if(s.stage==='aim')guide(shotPath(c,a,{...s.aim,power:.72},head),s,false)

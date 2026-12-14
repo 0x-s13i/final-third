@@ -6,7 +6,7 @@ export const levels=['Normal','Pro','Elite']
 function applyLevel(c,level){
   c.level=levels.includes(level)?level:level===true?'Elite':'Pro'
   c.elite=c.level==='Elite'
-  c.assist=c.level==='Normal'?.5:0
+  c.assist=c.level==='Normal'?.5:c.level==='Pro'?.38:0
 }
 // Preserve elapsed fractions. Changing the setting cannot reset a clock,
 // cancel a shot, spend a retry or change a ball already in motion.
@@ -40,7 +40,8 @@ export function createPlay(type,variation,round=0,level='Pro',habit=0){
 }
 function clockDuration(s){
   let {c}=s,air=s.stage==='aim'&&c.wing
-  return (air?(s.loft?2.78:3.02):[7.8,3.02,5.4,5.1,4.45,5.4][c.type])*(c.elite?.79:1+c.assist)*(1-.05*c.round)
+  const scale=c.elite?.79:c.level==='Pro'?1.24:1.5
+  return (air?(s.loft?2.78:3.02):[7.8,3.02,5.4,5.1,4.45,5.4][c.type])*scale*(1-.05*c.round)
 }
 export function resetClock(s){
   s.age=0
@@ -57,7 +58,8 @@ export function timing(s){
   let radius=(serve?.093:c.wing?.092:.088)*(c.elite?.65:1)*(1-.07*c.round)*(1-max(0,c.pressure-.6)*.42)
   // Leave room beyond green for a genuine overhit, even on a long corner.
   if(c.assist){
-    radius+=.134*c.assist
+    // Give Pro a similar real-time window on a fast volley and a standing shot.
+    radius+=c.level==='Pro'?(serve?.032:c.wing?.053:.04):.134*c.assist
     center=min(center,.93-radius)
   }
   const duration=(serve?1.12:c.wing?.92:1.06)*(c.elite?.91:1+.20*c.assist)
@@ -130,22 +132,50 @@ export function crossPlan(s,power){
     const comesOut=clamp(-bend*1.75+(corner?.17:0),0,1)*(1-.24*c.assist)
     return point(mix(c.start+.62*side,clamp(target.x,-1.7,1.7)*.72+side*.46,ease(u)),0,1.1+ease(u)*(.32+4.9*comesOut))
   }
-  let bad=hypot(b.x-target.x,b.z-target.z)>1.23
-  let cut=null
-  for(let i=1;i<=160&&!cut;i++){
-    const u=i/160,p=at(u)
-    for(let j=0;j<c.backs.length;j++){
-      let q=back(j,u)
-      if(hypot(p.x-q.x,p.z-q.z)<(.46+c.round*.036+(c.elite?.08:-.06*c.assist))&&p.y<1.93+q.y&&p.y>q.y-.12){
-        cut={u,p,actor:j,type:p.y>1.4?'Headed clear':'Intercepted'}
-        break
+  const bad=hypot(b.x-target.x,b.z-target.z)>1.23
+  const reach=.46+c.round*.036+(c.elite?.08:-.06*c.assist)
+  function firstContact(start=1,skip=-1){
+    for(let i=start;i<=160;i++){
+      const u=i/160,p=at(u)
+      for(let j=0;j<c.backs.length;j++){
+        if(j===skip)continue
+        const q=back(j,u)
+        if(hypot(p.x-q.x,p.z-q.z)<reach&&p.y<1.93+q.y&&p.y>q.y-.12){
+          return {u,p,actor:j,type:p.y>1.4?'Headed clear':'Intercepted'}
+        }
       }
+      const k=keeper(u)
+      if(p.y<2.24&&hypot(k.x-p.x,k.z-p.z)<1.16)return {u,p,actor:-1,type:'Claimed'}
     }
-    let k=keeper(u)
-    if(!cut&&p.y<2.24&&hypot(k.x-p.x,k.z-p.z)<1.16)cut={u,p,actor:-1,type:'Claimed'}
+    return null
   }
+  let cut=firstContact()
+  // The runner can only beat their own marker. Check the rest of the flight
+  // from that same instant in case the keeper or another defender can cover.
+  const duelEligible=corner&&!bad&&cut?.actor===receiver&&cut.u>=.80&&
+    !firstContact(Math.round(cut.u*160),receiver)
   if(!cut&&bad)cut={u:1,p:b,actor:null,type:abs(bias)*range<=1.23?'Too much curl':bias<0?'Short cross':'Overhit cross'}
-  return {a,b,at,duration,loft,bend,receiver,power,quality,cut,back,runner,keeper,runEnd,range,rotationAt:spin.rotationAt}
+  // Shared with the duel animation so the player's feet remain planted
+  // when the camera returns to the incoming ball.
+  const trail=duelEligible?point(b.x+.68*side,0,b.z+.98):null
+  return {a,b,at,duration,loft,bend,receiver,power,quality,cut,duelEligible,trail,back,runner,keeper,runEnd,range,rotationAt:spin.rotationAt}
+}
+export function beatMarker(s){
+  const {pass}=s
+  if(!pass?.duelEligible||!pass.cut)return false
+  const start=.56,end=s.pt/pass.duration
+  if(end<=start||end>=.80)return false
+  const marked=pass.back
+  pass.back=(i,u)=>{
+    const p=marked(i,u)
+    if(i!==pass.receiver||u<=start)return p
+    if(u>=end)return pass.trail
+    return blend(p,pass.trail,ease((u-start)/(end-start)))
+  }
+  pass.cut=null
+  pass.duelEligible=false
+  pass.markerBeaten=true
+  return true
 }
 function service(s){
   let {c}=s,a=c.wing,b=c.origin
@@ -212,7 +242,10 @@ export function advancePlay(s,dt){
     if(c.wing){
       let nearest=c.pass?i===s.receiver:i===0
       const chase=(nearest?.91:.52)*ease(f)*(1-.38*c.assist)
-      let dest={x:s.a.x+(nearest?.16:0),y:0,z:s.a.z-(nearest?.42:2.1)}
+      // A marker trailing a won corner recovers from the runner's shoulder.
+      const dest=nearest&&s.pass.markerBeaten
+        ? point(s.a.x+.68*c.s,0,s.a.z+.12)
+        : point(s.a.x+(nearest?.16:0),0,s.a.z-(nearest?.42:2.1))
       return {...d,...blend({...d,y:0},dest,chase)}
     }
     return {...d,x:d.x+.47*sin(1.82*s.age*speed+i),z:d.z+.28*cos(s.age*2.16*speed+i)}
@@ -225,7 +258,7 @@ export function takeShot(s,power){
   const isAir=!!c.wing
   // A late strike under pressure loses pace. A weak contact drags the
   // ball towards the middle, overstriking opens the foot and lifts it.
-  // Normal helps keep clean shots inside the chosen post.
+  // Normal and Pro help keep clean shots inside the chosen post.
   // Blend the assistance out as the player moves further away from that band.
   const assist=c.assist*(1-ease(abs(timingInfo.error)/.14))
   const error=timingInfo.error*(1-.45*assist)

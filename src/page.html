@@ -72,6 +72,50 @@ em{color:var(--green);font-style:inherit}
 #clock svg{height:1.28em;width:1.28em}
 #clockFill{position:absolute;height:.22em;left:0;right:0;bottom:0;background:var(--green);transform-origin:left}
 #seconds{min-width:1.28em}
+#tutorial{position:absolute;top:3.5vh;left:50%;transform:translateX(-50%);width:min(29em,36vw);padding:.72em 1.05em .9em;border:1px solid #ffffff30;border-radius:6px;background:linear-gradient(115deg,#12233af7,#050e1df7);box-shadow:0 .35em 1.35em #01081c55;text-shadow:none}
+.lessonHead{display:flex;align-items:center;gap:.72em;white-space:nowrap}
+.lessonBadge{background:#ffdd78;color:var(--navy);padding:.27em .61em;border-radius:3px;font-size:.73em;letter-spacing:.12em;text-transform:uppercase}
+#lessonStep{font-size:.86em;letter-spacing:.06em;color:#f2f6ff}
+#lessonProgress{display:flex;gap:.28em;width:5.4em}
+#lessonProgress span{height:.25em;flex:1;transform:skewX(-14deg);background:#ffffff3b}
+#lessonProgress .done{background:#a9ce50}
+#lessonProgress .active{background:var(--green);box-shadow:0 0 .46em #d1ff4759}
+#lessonSkip{display:flex;gap:.48em;align-items:center;margin-left:auto;font-size:.89em;color:#e1e9f9}
+#lessonSkip kbd{font-size:.93em;height:1.74em;text-transform:uppercase}
+#lessonTitle{margin:.26em 0 .12em;font-size:1.62em;line-height:1.06;color:white}
+#lessonCopy{margin:0;line-height:1.32;font-size:1.04em;font-weight:500;color:#eef4ff;text-wrap:pretty}
+#tutorial:not([hidden])~#toast{top:22vh}
+@media(max-width:975px) and (min-width:901px){
+  #tutorial{width:36vw;left:calc(46.9vw + 3.9em)}
+}
+@media(max-width:900px) and (orientation:landscape){
+  #hud:has(#tutorial:not([hidden])) header{font-size:min(1.31vw,1em)}
+  #tutorial{width:39vw;left:54%;font-size:clamp(10px,1.57vw,12px);padding:.55em .8em .7em}
+}
+@media(max-width:900px) and (orientation:portrait){
+  #tutorial{top:calc(4.55vh + 5.6em);width:min(90vw,30em)}
+  #tutorial:not([hidden])~#toast{top:calc(4.55vh + 14.2em)}
+}
+@media(max-height:520px){
+  #tutorial{top:2vh;padding:.45em .8em .56em}
+  #lessonTitle{font-size:1.35em;margin:.15em 0 .08em}
+  #lessonCopy{line-height:1.2;font-size:1em}
+}
+#duel{position:absolute;bottom:3.1vh;left:50%;transform:translateX(-50%);width:min(27em,89vw);background:linear-gradient(110deg,#142942fa,#050e1ef5);border-radius:6px;padding:.96em 1.28em 1.14em;border:1px solid #ffffff35;box-shadow:0 .42em 1.45em #030a1988;text-shadow:none}
+#duel .caption{color:#ffdd78;letter-spacing:.12em}
+#duelStatus{letter-spacing:.05em;color:#fff}
+#duelTitle{margin:.23em 0 .14em;font-size:2.2em}
+#duelTrack{position:relative;margin:1.05em 0 1.16em;height:1em;background:repeating-linear-gradient(90deg,#253b54,#253b54 calc(5% - 2px),#10253b calc(5% - 2px),#10253b 5%);box-shadow:0 0 0 1px #ffffff6b;transform:skewX(-9deg)}
+#duelSweet{position:absolute;inset-block:0;background:var(--green);border-inline:2px solid white}
+#duelCursor{position:absolute;top:-.42em;height:1.84em;width:.35em;background:white;transform:translateX(-50%);box-shadow:0 0 4px #061322}
+#duelTrack.good #duelSweet{box-shadow:0 0 1.2em #c0f21b9e}
+#duelTrack.good #duelCursor{background:#102038;box-shadow:0 0 0 1.5px #fff}
+#duelPlay .row{gap:.37em;justify-content:flex-start;font-size:.95em}
+#duelCue{margin-left:auto;letter-spacing:.06em;text-transform:uppercase;font-size:.88em}
+#duelTrack.good+.row #duelCue,#duel[data-state="won"] #duelTitle{color:var(--green)}
+#duel[data-state="lost"] #duelTitle{color:#ff9b79}
+#duelFeedback{margin-top:.45em}
+@media (max-height:600px){#duel{bottom:2.8vh;font-size:clamp(9px,1.93vh,12px)}}
 #lane{font-size:.84em;letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
 #lane.marked{color:#ffad6c}
 #lane:before{content:'';display:inline-block;width:.55em;height:.55em;margin-right:.45em;vertical-align:.05em;border-radius:50%;background:currentColor}
@@ -133,6 +177,7 @@ h2{font-size:1.72em}
 #loading .caption{color:var(--green)}
 @keyframes rise{from{opacity:0;transform:translateY(.65em)}to{opacity:1;transform:translateY(0)}}
 @media(max-aspect-ratio: 7/5){#mode,#meter{bottom:12vh}.bar{gap:1em}.hint{font-size:.94em}#rightHints .hint:first-child{display:none}.score{font-size:.93em}}
+@media(max-width:1040px){#rightHints .hint:has([data-k="KeyT"]){display:none}}
 @media(max-width:960px){#clock{top:15vh} #meter{min-width:0} #panel .cols{margin:.72em 0}.keyline,.menurow{min-height:2.2em;padding:.22em .3em}.bar{gap:1em}}
 @media(max-width:850px){#rightHints{display:none}footer{justify-content:center}#panel{padding:1.3em 2em}.cols{gap:1em;margin:1em 0}.hint{font-size:.87em}.keyline,.menurow{min-height:2em;padding:.3em}}
 @media(max-height:540px){#panel:not(.post){font-size:clamp(10px,2.65vh,12px);padding:1em 1.75em}#panel .cols{margin:.75em 0}.keyline,.menurow{min-height:2.1em;padding:.25em .4em}#panel .bottom{padding-top:.78em}#panel h1{font-size:2.6em}#panel p{line-height:1.3}}
@@ -161,6 +206,27 @@ h2{font-size:1.72em}
 </button>
 </div>
 </header>
+<section id="tutorial" aria-labelledby="lessonTitle" hidden>
+<div class="lessonHead">
+<span class="lessonBadge">Practice</span>
+<span id="lessonStep">1 / 3</span>
+<div id="lessonProgress" aria-hidden="true"><span class="active"></span><span></span><span></span></div>
+<span id="lessonSkip"><kbd>Esc</kbd> Skip</span>
+</div>
+<div aria-live="polite" aria-atomic="true">
+<h2 id="lessonTitle">Line up your shot</h2>
+<p id="lessonCopy">Use ← → to aim just outside the left post. ↑ ↓ change height.</p>
+</div>
+</section>
+<section id="duel" aria-labelledby="duelTitle" hidden>
+<div class="row caption"><span>Corner duel &nbsp; / &nbsp; <span id="duelKind"></span></span><span id="duelStatus"></span></div>
+<h2 id="duelTitle" aria-live="polite"></h2>
+<div id="duelPlay">
+<div id="duelTrack"><div id="duelSweet"></div><div id="duelCursor"></div></div>
+<div class="row">Tap <kbd>SPACE</kbd> or <kbd>ENTER</kbd> in green <span id="duelCue"></span></div>
+</div>
+<div id="duelFeedback"></div>
+</section>
 <div id="clock"><div class="clockFace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M10 2h4M12 6V2M19 7l2-2M12 10v4l3 1.5"/><circle cx="12" cy="14" r="8.5"/></svg><span id="clockCaption">Shoot</span><b class="num" id="seconds"></b></div><div id="clockFill"></div></div>
 <div id="mode"><div class="small"><span id="chance"></span>
 <div id="distance"><svg viewBox="0 0 36 26" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M3 23V5H30V23M30 5L34 12V23H30M3 23L8 19H30M8 19V6"/><path stroke-width=".8" opacity=".7" d="M14 6V20M19 6V20M24 6V20M8 10H30M8 15H30"/></svg><span id="metres"></span></div></div><div class="matchline"><div class="title" id="type"></div></div>
@@ -176,7 +242,7 @@ h2{font-size:1.72em}
 <div id="flightCurl" hidden>
 <div class="row">
 <kbd class="arrow" id="flightCurlLeft" aria-label="Left arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg></kbd>
-<div class="curlGuide"><div class="caption">Tap to curl</div><div class="curlRange"><div id="flightCurlFill"></div></div></div>
+<div class="curlGuide"><div class="caption" id="curlPrompt">Tap to curl</div><div class="curlRange"><div id="flightCurlFill"></div></div></div>
 <kbd class="arrow" id="flightCurlRight" aria-label="Right arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12H21m-7-7 7 7-7 7"/></svg></kbd>
 </div>
 <div id="flightCurlTime"></div>

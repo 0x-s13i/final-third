@@ -150,6 +150,10 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
   const keeper=role==='keeper', striker=role==='attacker'
   const id=abs(Math.round(variant))%64
   const [primary,shade,dark,trim,ink,shorts,socks]=colors[role]
+  // The two markers often share the foreground with their opposite numbers.
+  // Give each a distinct profile, complexion and hair silhouette.
+  if(role==='defender'&&number===4){skin??=0xd9986b;hair??=0x995727}
+  if(role==='defender'&&number===8){skin??=0x995634;hair??=0x1e1412}
   skin=skin??[0xb67048,0x82462b,0xdf9767,0x59321f,0xb16a43,0xe4a276,0x683922,0x8c5635][id%8]
   hair=hair??[0x201414,0x161115,0x533123,0x1b1412,0x201517,0x3a2419,0x161315,0x130f11][id%8]
   const boot=striker?['#b8ff2e','#ffab08','#f7f6ef'][id%3]:['#effafc','#ff6124','#dbed29','#1d1a23'][id%4]
@@ -167,7 +171,10 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
   const limbs=sides.map(s=>{
     const thigh=joint(hips,s*.098,0),shin=joint(thigh,0,-.45),foot=joint(shin,0,-.44)
     const upper=joint(trunk,s*.204,.39),lower=joint(upper,0,-.301),hand=joint(lower,0,-.25)
-    return {s,thigh,shin,foot,upper,lower,hand}
+    const grip=keeper?null:joint(hand,-s*.018,-.087)
+    const tips=keeper?null:joint(grip,-s*.01,-.025)
+    const thumb=keeper?null:joint(hand,-s*.012,-.044,-.025)
+    return {s,thigh,shin,foot,upper,lower,hand,grip,tips,thumb}
   })
   const positions=[],weights=[],indices=[],coords=[],rgb=[],faces=[],seams=[],surface=[]
   let materialId=0
@@ -286,7 +293,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     }
   }
   const lip=new T.Color(skin).multiply(new T.Color(.81,.49,.54))
-  const stubble=[.71,.17,.5,.24,.12,.02,.79][id%7]
+  const stubble=id===12?.56:id===11?.82:[.71,.17,.5,.24,.12,.02,.79][id%7]
   materialId=1
   model(anatomy.head,1,(p,color)=>{
     const {y,z}=p,side=abs(p.x),face=clamp((-z-.008)*22)
@@ -369,6 +376,11 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
       p.y+=.01*smooth((p.y-1.73)/.036)
     }
     if(style===5)p.z-=.013*smooth((p.y-1.737)/.045)
+    if(id===12){
+      const tip=smooth((p.y-1.745)/.065)
+      p.y+=.012*tip;p.x-=.012*tip
+      p.m*=1+tip*(.68+.54*sin(a*38+q*16))
+    }
     if(style===1)p.y-=.005*smooth((p.y-1.73)/.055)
 
   })
@@ -385,7 +397,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     })
   }
   materialId=0
-  for(const {s,thigh,shin,foot,upper,lower,hand} of limbs){
+  for(const {s,thigh,shin,foot,upper,lower,hand,grip:knuckles,tips,thumb:digit} of limbs){
     const x=.098*s,ax=s*.204
     const kitBind=(y,j,p)=>[hips,thigh,smooth((.966-y)/.111)*mix(1,smooth(abs(p.x)*15),smooth((y-.79)/.08))]
     const shortUV=(u,y)=>[s===1?(573+446*u)/1024:.5*u,1-(772+227*(.996-y)/.286)/1024]
@@ -452,6 +464,11 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
           p.z*=1-.205*handWeight-.23*fingers-.12*thumb
           p.y+=.025*fingers-.009*thumb
           color.r*=1+.076*handWeight
+          if(thumb>.08&&p.z<-.036)return [hand,digit,smooth((-p.z-.036)/.016)]
+          if(p.y<.85){
+            if(p.y<.818)return [knuckles,tips,smooth((.818-p.y)/.026)]
+            return [hand,knuckles,smooth((.85-p.y)/.032)]
+          }
         }
         p.m*=.985+.03*random()-.31*smooth((p.y-1.231)/.062)
         return handWeight?[lower,hand,handWeight]:[lower,upper,upperWeight]
@@ -634,7 +651,56 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
   }
   const posture=sin(id*4.33+.8),build=cos(id*1.8)
   if(!striker&&!keeper)body.scale.set(1+.045*posture,1+.021*build,1+.035*posture)
-  function pose({time=0,run=0,phase=0,kick=0,volley=false,header=false,jump=0,dive=0,wall=false,ready=false,celebrate=0,despair=0,lean=0,landing=0,saveHeight=1,catchBall=0,reachUp=0}={}){
+  // The hands meet the shot in the chest's frame, after accounting for
+  // the keeper's yaw, translation and roll. The glove centre is 8 cm beyond
+  // the wrist. Leave a little elbow flex even at maximum reach.
+  const target=new T.Vector3(),inv=new T.Quaternion()
+  const aim=new T.Vector3(),pole=new T.Vector3()
+  const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3()
+  const frame=new T.Matrix4(),rotation=new T.Quaternion()
+  function saveArm(leg,sign,weight,land){
+    const {s,upper,lower,hand}=leg,lead=s===sign
+    const x=target.x*s-.204+.079, y=target.y-.39
+    // The off hand reaches across in front of the chest, never through
+    // the head. Sweep the arms forward on take-off instead of windmilling.
+    const overhead=smooth((y-.095)/.37)
+    const inward=smooth((.04-x)/.29)
+    const forward=max(.11,min(.34,-target.z+.05))+inward*(.37-.31*overhead)
+    const reach=min(.825,max(-.74,y))
+    const side=min(1.125,max(-.44+.28*overhead,x))
+    aim.set(side*s,reach,-forward)
+    aim.lerp(X.set(s*(lead?-.072:-.34),lead?.61:.34,lead?-.14:-.388),land)
+    // Guide elbow out and back and solve the shoulder in this plane.
+    // The rest chain points down (-Y), positive flexion points forward (-Z).
+    const a=.301,b=.33
+    // Interpolate the glove path, not a pair of potentially antipodal
+    // shoulder quaternions. The elbow plane follows the reaching hand.
+    X.set(0,-b,0).applyQuaternion(lower.quaternion)
+    X.y-=a
+    X.applyQuaternion(upper.quaternion)
+    const loft=sin(PI*weight)
+    aim.lerp(X,1-weight)
+    aim.z-=loft*(lead?.18:.295)
+    aim.x+=s*loft*.034
+    const radius=lead?.629:.624,length=max(.41,aim.length())
+    const r=length>.567? .567+(radius-.567)*Math.tanh((length-.567)/(radius-.567)):length
+    const flex=Math.acos((r*r-a*a-b*b)/(2*a*b))
+    const sweep=Math.atan2(b*sin(flex),a+b*cos(flex))
+    aim.normalize()
+    pole.set(0,0,1).applyQuaternion(upper.quaternion)
+    pole.lerp(X.set(s*.87,-.27,mix(.85,.085,inward)),weight)
+    pole.addScaledVector(aim,-pole.dot(aim)).normalize()
+    Y.copy(aim).multiplyScalar(-cos(sweep)).addScaledVector(pole,-sin(sweep))
+    X.crossVectors(Y,pole).normalize()
+    Z.crossVectors(X,Y)
+    rotation.setFromRotationMatrix(frame.makeBasis(X,Y,Z))
+    upper.quaternion.slerp(rotation,smooth(weight/.22))
+    lower.rotation.set(mix(lower.rotation.x,flex,weight),0,lower.rotation.z*(1-weight))
+    // Turn the broad, padded face of each glove towards the shot.
+    const spin=-s*(.5+.64*mix(overhead,.6,land))
+    hand.rotation.set(mix(hand.rotation.x,-.065,weight),mix(hand.rotation.y,spin,weight),mix(hand.rotation.z,-s*.065,weight))
+  }
+  function pose({time=0,run=0,phase=0,kick=0,volley=false,header=false,jump=0,dive=0,wall=false,ready=false,celebrate=0,celebrationTime=celebrate*1.1,despair=0,lean=0,landing=0,saveHeight=1,saveTarget=null,saveReach=0,catchBall=0,reachUp=0,duel=null}={}){
     kick=clamp(kick);run=clamp(run);jump=clamp(jump)
     const K=smooth(kick/.13)*smooth((1-kick)/.081),extension=clamp(abs(dive)),sign=dive>0?1:-1
     const land=clamp(landing)*smooth((extension-.15)/.31),D=mix(extension,1,land)
@@ -643,6 +709,14 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     const poised=idle*Number(striker&&!ready)*(1-celebrate)*(1-despair)
     const windup=smooth(kick/.39)*smooth((.60-kick)/.22),follow=smooth((kick-.38)/.21)*smooth((1-kick)/.27)
     const save=keeper?(1-D)*(1-run*.7):0
+    // The scorer braces, drives one fist up and pulls it back towards
+    // the shoulder. The opposite arm and torso counterbalance the motion.
+    const hero=id%2?-1:1
+    const age=celebrationTime
+    const thrust=smooth((age-.28)/.41)
+    const pull=smooth((age-.72)/.29)
+    const settle=smooth((age-1.14)/.75)
+    const cheer=celebrate*(thrust-.83*pull+.24*settle)
     const marking=!wall&&!keeper&&ready?1-run*.86:0
     const bounce=run*(.033*cos(phase*2)-.075)
     let height=.961+.0027*breath+bounce-poised*(.018+.008*rock)-(wall?.016+.011*posture:0)-save*.145-marking*.06
@@ -665,6 +739,24 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
         lookX-=.31*K*(1-smooth((kick-.52)/.26))
       }
     }
+    if(celebrate){
+      height+=celebrate*(-.052+.071*thrust-.065*pull+.047*settle)
+      chestX=mix(chestX,-.21+.36*thrust-.24*pull+.078*settle+.012*breath,celebrate)
+      chestY=mix(chestY,hero*(-.15+.39*thrust-.52*pull+.11*settle+.014*quiet),celebrate)
+      chestZ=mix(chestZ,hero*(.01+.132*thrust-.22*pull+.038*settle),celebrate)
+      lookX=mix(lookX,.14+.22*thrust-.42*pull+.26*settle,celebrate)
+      lookY+=hero*celebrate*(.12-.34*thrust+.27*pull)
+    }
+    if(duel){
+      // Staggered plant, shoulder contact, eyes on the incoming delivery.
+      const {brace,side,pressure,step,roll,watch,rise}=duel
+      height=mix(height,.854-.039*pressure+.018*cos(2*step)+.005*roll,brace)
+      chestX=mix(chestX,-.28-.121*pressure-.097*roll,brace)
+      chestY=mix(chestY,side*((striker?-.24:.27)+.12*cos(step)-.17*roll),brace)
+      chestZ=mix(chestZ,-side*(.113+.096*pressure+.245*roll),brace)
+      lookY=mix(lookY,watch+.07*side*sin(step*.53),1-.45*duel.release)
+      lookX=mix(lookX,rise+.022*sin(step*.72),1-.45*duel.release)
+    }
     if(catchBall){
       height=mix(height,.925,catchBall)
       chestX=mix(chestX,-.055,catchBall)
@@ -672,12 +764,31 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
       lookX=mix(lookX,.44*reachUp-.29,catchBall)
     }
     if(jump>0&&!K)height=mix(height,.973,jump)
+    // Rise from the crouch on high shots and recover to a balanced stance
+    // after a central stop. A diving save follows its own landing instead.
+    const gather=keeper?max(saveReach,extension)*(1-.94*(landing-land)):0
+    if(gather){
+      const near=1-smooth((D-.2)/.63)
+      const scoop=smooth((.93-saveHeight)/.66)
+      height-=.29*gather*near*scoop
+      chestX-=.34*gather*near*scoop
+      const rise=gather*smooth((saveHeight-1.34)/.63)
+      height+=rise*min(.43,.19+.62*max(0,saveHeight-2.01)+.53*D*D)
+      chestX=mix(chestX,.017,rise)
+    }
     hips.position.y=mix(mix(height,.96,D),.231-root.position.y,land)
     hips.position.x=idle*(.014*rock-.012*posture)+poised*(-.024+.016*rock)
+    hips.position.x+=sign*.083*gather*(1-land)*smooth(extension/.21)-hero*.045*cheer
     const tilt=D*1.51
     hips.rotation.set(0,0,-sign*tilt)
     trunk.rotation.set(mix(chestX,-.072-.171*land,D),chestY*(1-D)+sign*.32*land,mix(chestZ,-.021*sign,D))
     head.rotation.set(mix(lookX-chestX*.79,.081,D),mix(lookY-chestY*.86,.01,D),mix(-chestZ*.72,-.11*sign,D))
+    if(gather){
+      if(saveTarget)target.copy(saveTarget).sub(root.position).applyQuaternion(inv.copy(root.quaternion).invert())
+      else target.set(sign*min(1.18,.24+extension*1.46),saveHeight-root.position.y,-.11)
+      target.sub(hips.position).applyQuaternion(inv.copy(hips.quaternion).invert())
+      target.sub(trunk.position).applyQuaternion(inv.copy(trunk.quaternion).invert())
+    }
     for(const leg of limbs){
       const {s,thigh,shin,foot,upper,lower,hand}=leg
       const wave=s*cos(phase),lift=max(0,-s*sin(phase)),drive=max(0,s*sin(phase))
@@ -688,6 +799,14 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
       lateral=mix(lateral,s*.012,run);forward=mix(forward,.365*wave-.15*lift,run)
       ankle+=run*(.016+.29*lift**1.8+.058*max(0,-wave)*(1-drive))
       pitch+=run*(.08*wave-.44*lift-.115*max(0,-wave));toe*=1-.74*run
+      if(duel){
+        const {brace,side,step}=duel,inside=s===side
+        const load=sin(step)*s
+        lateral=mix(lateral,s*(inside?.068:.185),brace)
+        forward=mix(forward,(inside?.134:-.136)+.057*cos(step)*s,brace)
+        ankle+=.036*max(0,load)*brace
+        pitch-=.16*max(0,load)*brace
+      }
       if((!K||header)&&jump){
         forward=mix(forward,wall?-.096:-.24+.14*s,jump);ankle+=jump*(wall?.058:.166+.06*s)
         pitch-=.48*jump
@@ -714,10 +833,18 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
       }
       let ax=-.233+.052*quiet*s+.105*s*posture+.055*s*rock,az=.14+.022*sin(t*2.3+s),ay=-s*.13
       let bend=.461+.062*quiet+.11*s,across=-.122,turn=.041
-      ax=mix(ax,-.572-wave*.71,run);az+=run*.142;bend+=run*.763;across+=run*.12*wave
+      // The elbow follows its opposite knee. A small phase lag keeps the
+      // forearm relaxed through the turns at either end of the stride.
+      const swing=s*cos(phase-.16)
+      ax=mix(ax,-.316-.704*swing,run)
+      az=mix(az,.18+.064*swing,run)
+      ay=mix(ay,s*(.109-.125*swing),run)
+      bend=mix(bend,1.31-.27*s*cos(phase-.32),run)
+      across*=1-run
+      turn+=run*.066
       if(wall){
         ax=.118+.055*build+.047*s;az=.077+.022*posture;bend=.58+.082*posture+.085*s;across=-.688;ay=.12*s;turn=-.188
-        if(jump>.2){az+=.11*jump;bend+=.11*jump}
+        az+=.065*jump;bend+=.082*jump
       }else if(keeper){
         ax=mix(ax,.034,save);az=mix(az,.576+.056*quiet,save)
         bend=mix(bend,.712,save);across=mix(across,.264,save);turn=.104
@@ -735,36 +862,60 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
       }
       if(K){
         const left=s<0
-        az=mix(az,header?.81+.35*windup:motion[left?9:10],K)
-        ax=mix(ax,header?-.53*follow+.36*windup:left?.47*windup-.48*follow:-.75*windup+.13*follow,K)
-        bend=mix(bend,.29+.35*follow,K)
-        across=mix(across,.126,K)
+        // Reach out on the plant side, sweep back through contact and
+        // let the forearm follow the shoulder as the foot drops.
+        const spread=header?.69+.31*windup+.11*jump:motion[left?9:10]*(left?.82:.88)
+        const swing=header?.31*windup-.34*follow:left?.36*windup-.41*follow:-.51*windup+.21*follow
+        const open=header?.86+.13*jump:left?.56-.21*windup+.20*follow:.87-.31*windup-.13*follow
+        az=mix(az,spread,K);ax=mix(ax,swing-.13,K)
+        ay=mix(ay,s*(left?-.21:.14),K)
+        bend=mix(bend,open,K)
+        across=mix(across,-.067,K)
       }
-      if(D){
-        // Keep each glove aimed at the shot as the body rolls in flight.
-        const lead=s===sign,side=lead?.204:-.204
-        const sx=side*cos(tilt)+.485*sin(tilt),sy=.485*cos(tilt)-side*sin(tilt)
-        const tx=min(1.18,.27+1.55*extension)
-        const ty=saveHeight-hips.position.y-root.position.y+(lead?-.076:.096)
-        const aim=Math.atan2(max(.07,tx-sx),sy-ty)
-        const weight=smooth(D/.44)
-        const angle=lead?min(3.63,tilt+aim):min(3.69,max(2.13,TAU-tilt-aim))
-        az=mix(az,mix(angle,lead?3.2:3.47,land),weight)
-        ax=mix(ax,.11+land*(lead?.29:.71),D);ay*=1-D
-        bend=mix(bend,.149+land*(lead?.37:.62),D)
-        across=mix(across,.039,D)
-        turn=mix(turn,.04,D)
+      if(duel){
+        // The runner gets a forearm in front. The marker's adjacent arm
+        // stays behind, so the elbows never hinge through one another.
+        const {side,brace,roll,pressure,step}=duel,inside=s===side
+        const drive=sin(step)*.19+roll*.28
+        ax=mix(ax,inside?(striker?.61:-.74)+drive:-.36-drive,brace)
+        az=mix(az,inside?(striker?.39:.17):.53+.23*pressure-.11*roll,brace)
+        ay=mix(ay,s*(inside?-.24:.11),brace)
+        bend=mix(bend,inside?(striker?1.31:1.02):1.32+.24*cos(step),brace)
+        across=mix(across,inside?.13:-.24,brace)
+        turn+=.03*brace
       }
       if(celebrate){
-        const liftArms=.93+.12*sin(6*t+s*.58)+.15*posture
-        ax=mix(ax,-.076,celebrate);az=mix(az,1.54+liftArms*.72,celebrate)
-        bend=mix(bend,.24,celebrate);across=mix(across,.08,celebrate)
+        const high=s===hero
+        const raise=high?thrust:0
+        const drive=high?pull:0
+        const up=high?.11+.36*raise-.32*drive:-.35+.31*thrust-.46*pull+.28*settle
+        const out=high?.3+2.23*raise-1.76*drive+.29*settle:.42+.62*thrust-.74*pull+.12*settle
+        // Rotate the elbow axis out as the shoulder elevates. The wrist
+        // follows the forearm and the fingers close into a fist.
+        const roll=high?.06-.85*raise-.19*drive:-.13
+        ax=mix(ax,up+.014*breath,celebrate)
+        az=mix(az,out+.018*quiet,celebrate)
+        ay=mix(ay,s*roll,celebrate)
+        bend=mix(bend,high?1.72-1.33*raise+1.66*drive-.21*settle:.96-.48*thrust+.83*pull-.39*settle,celebrate)
+        across*=1-celebrate
+        turn=mix(turn,-.017,celebrate)
       }else if(despair){
         ax=mix(ax,-.11,despair);az=mix(az,.16,despair)
         bend=mix(bend,.26,despair);across=mix(across,-.124,despair)
       }
       upper.rotation.set(ax,ay,az*s);lower.rotation.set(bend,0,across*s)
       hand.rotation.set(.026+.025*quiet,(.13+.1*rock)*s,s*turn)
+      if(gather)saveArm(leg,sign,smooth(gather/.87),land)
+      if(leg.grip){
+        const close=mix(.055+.706*run+.087*marking+(duel?.24*duel.brace:0),hero===s?1:.91,celebrate)
+        leg.thumb.rotation.x=-.52*close
+        leg.thumb.rotation.y=-s*.54*close
+        hand.rotation.y-=s*mix(.57*run+(duel?.48*duel.brace:0),s===hero?.95:.38,celebrate)
+        hand.rotation.z+=s*(.15*celebrate+.11*run)
+        leg.grip.rotation.z=-s*1.19*close
+        leg.tips.rotation.z=-s*1.58*close
+        leg.tips.scale.set(1,1-.23*close,1-.06*close)
+      }
     }
   }
   pose()

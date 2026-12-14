@@ -1,6 +1,7 @@
 import {createView} from './render.js'
 import {createSound} from './sound.js'
 import {types,rounds,mins,schedule,opponents,shotPath,resolve,clamp} from './football.js'
+import {startDuel,tapDuel,advanceDuel} from './duel.js'
 import {beginCurl,turn,stepCurl} from './spin.js'
 import {levels,setLevel,createPlay,advancePlay,preview,deliver,receivePass,timing,takeShot} from './play.js'
 const $=id=>document.getElementById(id),text=(id,value)=>{let node=$(id);if(node.textContent!==String(value))node.textContent=value}
@@ -18,10 +19,10 @@ delete career.level
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(career))}catch{}}
 let cup=career.cup,practice=-1,seed=0,s,cam=0,menu=false,selected=0,post=null,notice,view,prior=0
 cup.retries??=1
-let suspendedCup=null
+let suspendedCup=null,lessonReturn=null
 const held=new Map()
 const arrow=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown']
-const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','Escape',...types.map((_,i)=>'Digit'+(i+1))]
+const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','Escape',...types.map((_,i)=>'Digit'+(i+1))]
 const canRetry=()=>isPractice()||cup.retries>0
 const pad=n=>String(n).padStart(2,'0')
 const isPractice=()=>practice>=0
@@ -41,11 +42,88 @@ function message(t){
 }
 function setup(type=typeNow(),variation=isPractice()?seed:(cup.round+career.cups*2+(cup.index===5?1:0))%6){
   held.clear()
-  s=createPlay(type,variation,isPractice()?0:cup.round,sessionLevel,career.habit)
+  s=createPlay(type,variation,isPractice()?0:cup.round,sessionLevel,lessonReturn?0:career.habit)
   s.cam=cam
+  if(lessonReturn)s.lesson={step:1,target:{x:-5.5,y:1.55,z:0}}
   if(type===4||s.c.pass)s.active=true
   show('toast',false)
   refresh()
+}
+// Keep the exact play (including a parked charge or mid-flight pass) separate
+// from the lesson and from the cup that can already be suspended in practice.
+function startLesson(){
+  if(menu)closeMenu()
+  if(!lessonReturn){
+    parkCharge()
+    lessonReturn={s,practice,seed,cam}
+  }
+  practice=0;seed=0;cam=0
+  setup()
+}
+function finishLesson(){
+  const previous=lessonReturn
+  s=previous.s;practice=previous.practice;seed=previous.seed;cam=previous.cam
+  lessonReturn=null
+  career.tutorialDone=true
+  save()
+  held.clear();show('toast',false)
+  refresh()
+}
+function coach(title,copy){
+  text('lessonTitle',title)
+  text('lessonCopy',copy)
+}
+function lessonHud(){
+  const step=s.lesson.step,complete=s.stage==='result'
+  const resume=lessonReturn.practice>=0?'Resume practice':career.tutorialDone||cup.index||cup.round?'Resume cup':'Start cup'
+  show('tutorial',complete||s.stage==='aim'||!!s.spin?.open)
+  show('lessonSkip',!complete)
+  text('lessonStep',complete?'Complete':step+' / 3')
+  Array.from($('lessonProgress').children).forEach((el,i)=>{
+    el.className=complete||i<step-1?'done':i===step-1?'active':''
+  })
+  if(complete){
+    coach('Ready to play','In a match, release in green and curl straight away. Press T to practice this kick again.')
+  }else if(step===1){
+    coach('Aim around the wall','Hold ← to move the white ring onto the gold target outside the left post.')
+  }else if(step===2){
+    coach('Power your shot','Hold Space until the meter reaches green. Release to shoot.')
+  }else{
+    coach('Bend it back','Hold → to curl the ball towards goal. In a match, tap for a smaller bend.')
+  }
+  $('hints').innerHTML=complete?hint('Space',resume)+hint('R','Repeat lesson'):
+    step===1?hint('← →','Aim')+hint('↑ ↓','Height'):hint('Space','Hold · release in green')
+  text('rightHints',complete?'No cup chance used':'No timer · No cup chance used')
+}
+function lessonAim(){
+  const {aim,lesson}=s,{target}=lesson
+  if(aim.x>target.x+.19){
+    if(lesson.matchHeight){lesson.matchHeight=false;lessonHud();styleKeys()}
+    return
+  }
+  aim.x=target.x
+  if(abs(aim.y-target.y)>.17){
+    lesson.matchHeight=true
+    coach('Match the height','Hold '+(aim.y>target.y?'↓':'↑')+' to bring the white ring onto the gold target.')
+    return
+  }
+  aim.y=target.y
+  lesson.step=2;held.clear();show('toast',false);sound.play('tick');refresh()
+}
+function duelHud(){
+  const d=s.duel,live=d.status==='playing',won=d.status==='won'
+  $('duel').dataset.state=d.status
+  text('duelTitle',live?(d.hits?'Break free':'Hold your ground'):won?'You’re free!':'Marked out')
+  text('duelKind',s.pass.loft?'Header':'Volley')
+  text('duelStatus',Math.min(2,d.hits+1)+' / 2')
+  $('duelTrack').classList.toggle('good',live&&d.good)
+  $('duelSweet').style.left=(d.center-d.radius)*100+'%'
+  $('duelSweet').style.width=d.radius*200+'%'
+  $('duelCursor').style.left=d.phase*100+'%'
+  text('duelCue',d.good?'Tap now':d.hits?'One more':'First tap')
+  show('duelPlay',live)
+  show('duelFeedback',!live)
+  if(!live)text('duelFeedback',won?(s.pass.loft?'Get ready to head it':'Get ready to volley'):(d.early?'Too early':'Too late'))
 }
 function refresh(){
   const {stage,c,pass,r}=s,pr=isPractice(),start=stage==='setup',aim=stage==='aim',finished=stage==='result'
@@ -58,9 +136,11 @@ function refresh(){
   text('type',start?types[c.type]:stage==='serve'?'Incoming':pass?(pass.loft?'Header':'Volley'):types[c.type])
   text('metres',round(start?pass.range:hypot(s.a.z,s.a.x))+' m')
   show('mode',aim||start||stage==='serve')
-  show('targetPanel',start);show('meter',aim||start)
+  show('targetPanel',start);show('meter',start||aim&&s.lesson?.step!==1)
   updateCurlHud()
-  show('clock',aim||start)
+  show('clock',!s.lesson&&(aim||start))
+  show('tutorial',false)
+  text('curlPrompt',s.lesson?'Hold right':'Tap to curl')
   show('result',finished);show('replay',s.replay)
   if(finished){
     let good=r.type==='Goal'
@@ -71,15 +151,19 @@ function refresh(){
     if(!good&&s.shot&&s.shot.timing.label!=='Clean strike')tip=s.shot.timing.label+' · Release in green'
     text('summary',s.loss?tip:round(s.shot.speed*3.6)+' km/h   ·   '+tip)
   }
-  show('footer',!s.spin?.open&&stage!=='action'&&stage!=='loss'||s.replay)
+  show('duel',stage==='duel')
+  if(stage==='duel')duelHud()
+  show('footer',!s.spin?.open&&!['action','loss','duel'].includes(stage)||s.replay)
   const shoot=hint('Space',s.charge>=0?'Release in green':s.storedCharge!=null?'Hold to resume charge':start?'Hold to cross · release in green':'Hold · release in green')
   const hints=aim?hint('← →','Initial aim')+hint('↑ ↓','Height')+(c.type===4?hint('A D','Cut'):'')+shoot:
     start?hint('← →','Runner')+hint('↑ ↓','Delivery')+shoot:
-    stage==='serve'?hint('Space','Hold to prepare your finish'):s.replay?hint('Space','End replay'):
+    stage==='serve'?(pass.duelEligible?hint('Space','Corner duel · One tap per green zone'):pass.cut?'':hint('Space','Hold to prepare your finish')):
+    s.replay?hint('Space','End replay'):
     hint('Space',pr?'New setup':cup.index>=4?'Continue':'Next chance')+
       (canRetry()?hint('R',pr?'Retry':'Retry · 1 left'):'')+(s.shot?hint('V','Replay'):'')
   $('hints').innerHTML=hints
-  $('rightHints').innerHTML=((aim||start)?hint('X','Difficulty'):'')+hint('C','Camera')+hint('Esc','Menu')
+  $('rightHints').innerHTML=(aim&&c.type===0?hint('T','Tutorial'):'')+((aim||start)?hint('X','Difficulty'):'')+hint('C','Camera')+hint('Esc','Menu')
+  if(s.lesson)lessonHud()
   styleKeys()
   gauges()
 }
@@ -103,12 +187,13 @@ function gauges(){
   $('sweet').style.width=radius*200+'%'
   $('needle').style.left=round(1000*power)/10+'%'
   $('powerBar').style.width=power*100+'%'
+  if(s.lesson&&clean)coach('Release Space now','This practice meter waits for you. In a match it keeps moving.')
   $('meter').classList.toggle('hot',power>center+radius)
   $('meter').classList.toggle('good',clean)
   if(cross){
     let marked=!!s.pass.cut
     text('delivery',(s.receiver?'Far post':'Near post')+(s.loft?' · Header':' · Volley'))
-    text('lane',marked?'Marked':'Open')
+    text('lane',s.pass.duelEligible?'Marked · Duel':marked?'Marked':'Open')
     $('lane').classList.toggle('marked',marked)
     text('metres',round(s.pass.range)+' m')
   }else if(s.c.type===4)text('metres',round(hypot(s.a.z,s.a.x))+' m')
@@ -127,6 +212,7 @@ function updateCurlHud(){
 function endCurl(){
   if(!s.spin)return
   s.spin.open=false
+  if(s.lesson)show('tutorial',false)
   held.delete('ArrowLeft')
   held.delete('ArrowRight')
   updateCurlHud()
@@ -175,12 +261,14 @@ function countResult(){
   if(!s.counted){
     let good=s.r.type==='Goal'
     s.counted=true
-    if(!isPractice())cup.pending=Number(good)
-    career.shots++
-    career.habit=clamp(career.habit*.57+.43*Math.sign(s.shot.b.x),-1,1)
-    if(good){career.goals++;career.streak++;career.best=max(career.best,career.streak);if(s.c.pass)career.assists++}
-    else career.streak=0
-    save()
+    if(!s.lesson){
+      if(!isPractice())cup.pending=Number(good)
+      career.shots++
+      career.habit=clamp(career.habit*.57+.43*Math.sign(s.shot.b.x),-1,1)
+      if(good){career.goals++;career.streak++;career.best=max(career.best,career.streak);if(s.c.pass)career.assists++}
+      else career.streak=0
+      save()
+    }
     let hit=s.r.type
     if(hit==='Off the post'||hit==='Crossbar')sound.play('post')
     if(hit==='Blocked')sound.play('block')
@@ -193,6 +281,7 @@ function countResult(){
 }
 function result(){
   s.stage='result';s.t=s.r.t+1.6;s.replay=false;s.celebration=0;refresh()
+  if(s.lesson&&!career.tutorialDone){career.tutorialDone=true;save()}
 }
 function retry(){
   if(!isPractice()){
@@ -251,7 +340,7 @@ function paintMenu(){
   const rows=['Resume','Cup run',...types,'Difficulty']
   const stat=(q,name)=>q+' '+name+(q===1?'':'s')
   let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?rounds[cup.round]:i===8?'‹  '+sessionLevel+'  ›   ·   X':i-1)+'</span></div>').join('')
-  const keys=[['← →   /   ↑ ↓','Initial aim & height'],['Space','Hold and release in green'],['←   /   →','Curl left or right after release'],['R   /   N','Retry / next practice setup'],['C   /   V','Camera / replay after shot'],['F','Fullscreen'],['M',soundLabel()+' · Press M to '+(career.muted?'unmute':'mute')]]
+  const keys=[['← →   /   ↑ ↓','Initial aim & height'],['Space','Hold and release in green'],['←   /   →','Curl left or right after release'],['R   /   N','Retry / next practice setup'],['C   /   V','Camera / replay after shot'],['T   /   F','Tutorial / fullscreen'],['M',soundLabel()+' · Press M to '+(career.muted?'unmute':'mute')]]
   let how=[
     'Aim where the shot starts. Release Space in green, then tap ← to bend slightly left or → to bend right. Full curl can send it wide.',
     'Five attacks per round. A tie goes to a deciding penalty. You get one retry per match and unlimited practice.',
@@ -260,8 +349,8 @@ function paintMenu(){
     'The keeper reads your body. Start towards one corner and switch while charging.',
     'Watch for an open runner. Choose ↑ for a header or ↓ for a volley. Time your cross, then charge again to finish.',
     'Cut across the box with A and D. Shoot before the defenders close in and the keeper narrows the angle.',
-    'Cross to an open runner, then finish. After either release, tap ← to curl left or → to curl right.',
-    ({Normal:'Normal gives you a longer clock and a wider green band.',Pro:'Pro rewards quick decisions and precise timing.',Elite:'Elite has the shortest clocks, tightest timing and strongest keepers.'})[sessionLevel] + ' Use ← → to switch. Each launch starts on Pro.'
+    'Hit a marked runner in the box to start a duel. Tap Space or Enter once in each green zone to break free, then charge your finish.',
+    ({Normal:'Normal gives you a longer clock and a wider green band.',Pro:'Pro gives you time to aim. Release in green for a clean strike.',Elite:'Elite has the shortest clocks, tightest timing and strongest keepers.'})[sessionLevel] + ' Use ← → to switch. Each launch starts on Pro.'
   ][selected]
   $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Play&nbsp; / &nbsp;Practice 1–6</div>'+body+'</div><div><div class="caption">Keyboard controls</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('↑ ↓','Choose')+hint('Enter',selected===8?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+stat(career.cups,'cup')+'</div></div>'
 }
@@ -323,7 +412,10 @@ function inputChange(k,d){
     s.direction=dir
     s.move=.84
     s.c.cut=s.cut
-  }else change(k,d)
+  }else {
+    change(k,d)
+    if(s.lesson?.step===1)lessonAim()
+  }
 }
 const map={KeyW:'ArrowUp',KeyS:'ArrowDown',NumpadEnter:'Enter'}
 function soundLabel(){return career.muted?'Sound off':'Sound on'}
@@ -361,14 +453,36 @@ function down(event){
     try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>message('Fullscreen unavailable'))}catch{message('Use the browser fullscreen command')}
     return
   }
+  const go=k==='Space'||k==='Enter'
+  if(k==='KeyT'&&!post){startLesson();return}
+  if(s.lesson){
+    if(k==='Escape'||(s.stage==='result'&&go)){finishLesson();return}
+    if(k==='KeyR'){startLesson();return}
+    if(s.lesson.step===1&&!arrow.includes(k)){
+      if(go)message('Aim at the gold target first')
+      return
+    }
+    if(s.lesson.step===2&&!go)return
+    if(s.lesson.step===3&&k!=='ArrowRight'){
+      if(s.spin?.open&&k==='ArrowLeft')message('Hold → to bend right')
+      return
+    }
+  }
   if(k==='Escape'||k==='KeyH'){if(menu)closeMenu();else openMenu();return}
   if(k.startsWith('Digit')){if(post)closePost();pick(Number(k.slice(-1))+1);return}
-  const go=k==='Space'||k==='Enter'
   if(post){if(go)closePost();return}
   if(menu){
     if(k==='KeyX'||selected===8&&['ArrowRight','ArrowLeft'].includes(k)){selected=8;difficulty(k==='ArrowLeft'?-1:1);return}
     if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?8:1))%9;paintMenu();sound.play('tick')}
     if(go)pick(selected)
+    return
+  }
+  if(s.stage==='duel'){
+    if(go&&s.duel.status==='playing'){
+      tapDuel(s.duel)
+      sound.play(s.duel.status==='lost'?'tick':'confirm')
+      duelHud()
+    }
     return
   }
   if(k==='KeyX'){difficulty();return}
@@ -404,7 +518,20 @@ function up(event){
   const k=map[event.code]||event.code
   held.delete(k);styleKeys()
   if(s.spin?.open)updateCurlHud()
-  if(k===s.trigger&&s.charge>=0&&!menu&&!post&&(s.stage==='aim'||s.stage==='setup'))strike()
+  if(k===s.trigger&&s.charge>=0&&!menu&&!post&&(s.stage==='aim'||s.stage==='setup')){
+    if(s.lesson){
+      const {center,radius,duration}=timing(s)
+      if(s.charge<(center-radius)*duration){
+        s.charge=-1;refresh()
+        coach('A little early','Hold Space a bit longer. Let go when the meter turns green.')
+        return
+      }
+      // Keep the demonstration repeatable for any clean release.
+      s.charge=center*duration
+      s.lesson.step=3
+    }
+    strike()
+  }
 }
 function step(dt){
   if(s.stage==='result'){s.celebration+=dt;return}
@@ -415,26 +542,37 @@ function step(dt){
       if(time>.1)inputChange(k,dt)
     }
     const before=s.total-s.age
-    advancePlay(s,dt)
+    if(!s.lesson)advancePlay(s,dt)
     if(s.c.wing&&s.stage==='aim')s.pt=s.pass.duration-.17+.138*s.c.pressure
     if(s.charge>=0){
       const meter=timing(s),opening=(meter.center-meter.radius)*meter.duration
       if(s.charge<opening&&s.charge+dt>=opening)sound.play('tick')
       s.charge+=dt
+      if(s.lesson)s.charge=min(s.charge,meter.center*meter.duration)
     }
     if(before>1.5&&s.total-s.age<=1.5)sound.play('tick')
     if(s.age>=s.total){timeout();return}
     if(s.charge>timing(s).duration+.06){strike();return}
     if(s.active)gauges()
+  }else if(s.stage==='duel'){
+    const green=s.duel.good
+    advanceDuel(s,dt)
+    if(s.duel){
+      if(s.duel.good&&!green)sound.play('tick')
+      duelHud()
+    }else refresh()
   }else if(s.stage==='serve'){
     const last=s.pt
     s.pt=s.spin?.open?flightStep(dt):s.pt+dt*(s.pt>0?.95:1)
     if(last<0&&s.pt>=0)sound.play('kick',s.pass.power)
+    if(s.pass.duelEligible&&!s.spin?.open&&s.pt>=s.pass.duration*.56){
+      held.clear();startDuel(s);refresh();return
+    }
     if(s.pass.cut){
       let hit=s.pass.cut
       if(s.pt>=s.pass.duration*hit.u){
         s.pt=s.pass.duration*hit.u
-        lose(hit.type,hit.type==='Too much curl'?'Use less curl on the delivery':hit.actor==null?'Release the cross in green':hit.actor===-1?'Bend it away from the keeper':'Switch runner or change the delivery',hit)
+        lose(hit.type,s.pass.duelLost?'Tap once in each green zone to break free':hit.type==='Too much curl'?'Use less curl on the delivery':hit.actor==null?'Release the cross in green':hit.actor===-1?'Bend it away from the keeper':'Switch runner or change the delivery',hit)
       }
     }else if(s.pt>=s.pass.duration-.17){
       if(s.spin?.open)endCurl()
@@ -450,6 +588,8 @@ function step(dt){
     s.loss.time+=dt
     if(s.loss.time>1.16){s.stage='result';s.celebration=0;refresh()}
   }else if(s.stage==='action'){
+    // Pause the run-up while the player reads the cue or finds the key.
+    if(s.lesson&&s.spin?.open&&s.spin.amount<.999&&!held.has('ArrowRight'))return
     let last=s.t
     const slow=s.replay?.5:s.t>s.r.t-.105&&s.t<s.r.t+.22?.63:1
     s.t=s.spin?.open&&!s.replay?flightStep(dt):s.t+dt*slow
@@ -473,7 +613,11 @@ window.addEventListener('keyup',up)
 window.addEventListener('blur',()=>{
   held.clear()
   if(!s)return
-  if(!menu&&!post&&(s.spin?.open||s.stage==='serve'||s.active&&['aim','setup'].includes(s.stage)))openMenu()
+  if(s.lesson){
+    if(s.charge>=0){s.charge=-1;refresh()}
+    styleKeys();return
+  }
+  if(!menu&&!post&&(s.spin?.open||s.stage==='serve'||s.stage==='duel'||s.active&&['aim','setup'].includes(s.stage)))openMenu()
   parkCharge()
   styleKeys()
 })
@@ -485,6 +629,7 @@ function boot(){
     cup.home+=cup.pending
     next()
   }
+  if(!career.tutorialDone&&!post)startLesson()
   view.draw(s,0)
   show('loading',false)
   prior=performance.now();requestAnimationFrame(frame)

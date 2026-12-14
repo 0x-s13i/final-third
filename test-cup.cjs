@@ -15,16 +15,16 @@ const artifact = resolve(__dirname, 'dist/index.html')
 // Force four weak shots in the first round to test the deciding penalty.
 const matches = [
   ['quarter-final', 'alb', [
-    ['free kick',-59,0,10,16], ['volley',-18,1,0,1], ['penalty',-22,0,0,1],
-    ['cross',-18,1,0,1,12,3], ['breakaway',-22,0,0,1], ['penalty',26,0,0,16]
+    ['free kick',-59,0,10,17], ['volley',-18,1,0,1], ['penalty',-22,0,0,1],
+    ['cross',-18,1,0,1,13,3], ['breakaway',-22,0,0,1], ['penalty',26,0,0,17]
   ]],
   ['semi-final', 'nth', [
-    ['breakaway',-22,0,-6,14], ['corner',18,-1,0,10,16,0], ['free kick',59,0,-10,16],
-    ['volley',-31,1,0,12], ['penalty',26,0,0,16]
+    ['breakaway',-22,0,-6,15], ['corner',18,-1,0,11,17,0], ['free kick',59,0,-10,17],
+    ['volley',-31,1,0,13], ['penalty',26,0,0,17]
   ]],
   ['final', 'bay', [
-    ['cross',-18,1,0,12,12,6], ['free kick',17,9,0,16], ['breakaway',22,0,6,14],
-    ['corner',-25,10,0,10,16,0], ['volley',31,1,0,12]
+    ['cross',-18,1,0,13,13,6], ['free kick',19,10,0,17], ['breakaway',22,0,6,15],
+    ['corner',-25,10,0,11,17,0], ['volley',31,1,0,13]
   ]]
 ]
 
@@ -79,14 +79,16 @@ async function run(page) {
     assert.equal(await text('#home'), String(home))
     assert.equal(await text('#away'), String(away))
   }
+  const tutorialVisible = () => page.evaluate(() => !!document.querySelector('#tutorial')?.getClientRects().length)
   await page.setViewport({width:1024, height:640, deviceScaleFactor:1})
   await page.goto(pathToFileURL(artifact).href)
   await advance(2)
   await advance(-1)
   await advance(2)
   await page.evaluate(() => document.fonts.ready)
+  if (await tutorialVisible()) await tap('Escape')
   assert.match(await text('#league'),/pro$/)
-  assert.equal(await text('#seconds'),'7.8')
+  assert.equal(await text('#seconds'),'9.7')
   await tap('x')
   assert.match(await text('#league'),/elite$/)
   await tap('x')
@@ -113,6 +115,8 @@ async function run(page) {
       if (kind !== 'volley') assert.equal(await text('#type'), kind)
       if (crossing) {
         await visible('#targetPanel')
+        // Select the delivery first so the runners move during the delay.
+        await tap(kind === 'corner' ? 'ArrowUp' : 'ArrowDown')
         await advance(delay)
         await shoot(service)
       }
@@ -163,28 +167,29 @@ async function run(page) {
   await tap('1')
   await tap('a')
   await advance(10)
-  assert.equal(await text('#seconds'),'7.8')
+  assert.equal(await text('#seconds'),'9.7')
   await page.keyboard.down('Space')
   await advance(9)
   await tap('Escape')
   await page.keyboard.up('Space')
   await advance(14)
   await tap('Escape')
-  assert.equal(await text('#powerNum'),'42%')
-  await shoot(7)
+  assert.equal(await text('#powerNum'),'39%')
+  await shoot(8)
   assert.equal(await text('#outcome'),'blocked')
   await tap('4')
   await tap('ArrowUp')
-  await advance(35)
-  await shoot(13)
+  await advance(42)
+  await shoot(14)
   await curl('ArrowRight',10)
   assert.equal(await text('#outcome'),'claimed')
   await tap('6')
-  await shoot(16)
+  await shoot(17)
   assert.equal(await text('#outcome'),'headed clear')
   await tap('4')
-  await advance(13)
-  await shoot(12)
+  await tap('ArrowDown')
+  await advance(12)
+  await shoot(13)
   assert.equal(await text('#outcome'),'intercepted')
   await tap('2')
   assert.equal(await text('#outcome'),'missed ball')
@@ -199,6 +204,7 @@ async function run(page) {
   await advance(2)
   await advance(-1)
   await advance(2)
+  assert.equal(await tutorialVisible(), false, 'The skipped tutorial should stay dismissed after reload')
   assert.match(await text('#league'),/pro$/)
   await tap('Escape')
   await tap('ArrowUp')
@@ -207,7 +213,7 @@ async function run(page) {
   assert.match(await text('#league'),/normal$/)
   await tap('x')
   await tap('1')
-  assert.equal(await text('#seconds'),'7.8')
+  assert.equal(await text('#seconds'),'9.7')
   await tap('ArrowLeft',53)
   await shoot(16)
   assert.equal(await text('#outcome'),'wide')

@@ -5,6 +5,8 @@
   "scripts": {
     "build": "node build.cjs",
     "test": "node test-physics.mjs",
+    "test:duel": "node test-duel.cjs",
+    "test:tutorial": "node test-tutorial.cjs",
     "test:cup": "node test-cup.cjs",
     "test:sound": "node test-sound.cjs"
   },

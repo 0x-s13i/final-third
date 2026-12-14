@@ -24,8 +24,11 @@ async function run(page) {
     const label = await page.$eval('#soundState', el => el.textContent.trim())
     assert.equal(label, enabled ? 'Sound on' : 'Sound off')
     await page.waitForFunction(() => window.probe?.context.state === 'running', {timeout:5000})
-    // Let the gain ramp and analyser window settle before sampling the master output.
-    await new Promise(done => setTimeout(done, 450))
+    // Under GPU load the audio thread can start late. Wait for actual audio
+    // samples to clear the gain ramp and analyser, not a wall-clock timeout.
+    const start = await page.evaluate(() => window.probe.context.currentTime)
+    await page.waitForFunction(t => window.probe.context.currentTime >= t + .45,
+      { timeout: 6000, polling: 50 }, start)
     const peak = await page.evaluate(() => {
       const samples = new Float32Array(window.probe.fftSize)
       window.probe.getFloatTimeDomainData(samples)
@@ -41,6 +44,7 @@ async function run(page) {
   }
   await page.goto(pathToFileURL(resolve(__dirname, 'dist/index.html')).href)
   await start(true)
+  await page.keyboard.press('Escape') // Skip the guided kick before the menu checks.
   await page.keyboard.press('m')
   await check(false)
   await page.reload()
