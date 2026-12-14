@@ -19,10 +19,10 @@ delete career.level
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(career))}catch{}}
 let cup=career.cup,practice=-1,seed=0,s,cam=0,menu=false,selected=0,post=null,notice,view,prior=0
 cup.retries??=1
-let suspendedCup=null,lessonReturn=null
+let suspendedCup=null,lessonReturn=null,welcome=false
 const held=new Map()
 const arrow=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown']
-const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','Escape',...types.map((_,i)=>'Digit'+(i+1))]
+const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','Escape',...types.map((_,i)=>'Digit'+(i+1))]
 const canRetry=()=>isPractice()||cup.retries>0
 const pad=n=>String(n).padStart(2,'0')
 const isPractice=()=>practice>=0
@@ -42,32 +42,48 @@ function message(t){
 }
 function setup(type=typeNow(),variation=isPractice()?seed:(cup.round+career.cups*2+(cup.index===5?1:0))%6){
   held.clear()
-  s=createPlay(type,variation,isPractice()?0:cup.round,sessionLevel,lessonReturn?0:career.habit)
+  s=createPlay(type,variation,isPractice()?0:cup.round,sessionLevel,career.habit)
   s.cam=cam
-  if(lessonReturn)s.lesson={step:1,target:{x:-5.5,y:1.55,z:0}}
   if(type===4||s.c.pass)s.active=true
   show('toast',false)
   refresh()
 }
-// Keep the exact play (including a parked charge or mid-flight pass) separate
-// from the lesson and from the cup that can already be suspended in practice.
+// The first-visit controls are an invitation. The cup remains the only
+// saved mode, even if someone reloads halfway through the guided kick.
+function dismissWelcome(){
+  if(!welcome)return
+  welcome=false
+  held.clear()
+  refresh()
+}
 function startLesson(){
-  if(menu)closeMenu()
+  dismissWelcome()
   if(!lessonReturn){
+    const fromMenu=menu
+    if(menu)closeMenu()
     parkCharge()
-    lessonReturn={s,practice,seed,cam}
+    lessonReturn={s,practice,seed,cam,fromMenu,selected}
   }
   practice=0;seed=0;cam=0
-  setup()
+  held.clear();show('toast',false)
+  s=createPlay(0,0,0,sessionLevel,0)
+  s.cam=0
+  s.lesson={step:1,target:{x:-4.84,y:1.55,z:0}}
+  refresh()
 }
-function finishLesson(){
+function finishLesson(restoreMenu=true){
   const previous=lessonReturn
   s=previous.s;practice=previous.practice;seed=previous.seed;cam=previous.cam
   lessonReturn=null
-  career.tutorialDone=true
-  save()
   held.clear();show('toast',false)
   refresh()
+  if(restoreMenu&&previous.fromMenu)openMenu(previous.selected)
+}
+function playCup(){
+  dismissWelcome()
+  if(s.lesson)finishLesson(false)
+  if(post)closePost()
+  if(menu||isPractice())pick(1)
 }
 function coach(title,copy){
   text('lessonTitle',title)
@@ -75,21 +91,21 @@ function coach(title,copy){
 }
 function lessonHud(){
   const step=s.lesson.step,complete=s.stage==='result'
-  const resume=lessonReturn.practice>=0?'Resume practice':career.tutorialDone||cup.index||cup.round?'Resume cup':'Start cup'
+  const resume=lessonReturn.fromMenu?'Back to menu':lessonReturn.practice>=0?'Resume practice':'Play cup'
   show('tutorial',complete||s.stage==='aim'||!!s.spin?.open)
-  show('lessonSkip',!complete)
+  text('lessonExitText',lessonReturn.fromMenu||lessonReturn.practice>=0?'Back':'Exit')
   text('lessonStep',complete?'Complete':step+' / 3')
   Array.from($('lessonProgress').children).forEach((el,i)=>{
     el.className=complete||i<step-1?'done':i===step-1?'active':''
   })
   if(complete){
-    coach('Ready to play','In a match, release in green and curl straight away. Press T to practice this kick again.')
+    coach('Ready to play','Press P to play the cup. In a match, release in green and hold an arrow right away for a stronger bend.')
   }else if(step===1){
     coach('Aim around the wall','Hold ← to move the white ring onto the gold target outside the left post.')
   }else if(step===2){
     coach('Power your shot','Hold Space until the meter reaches green. Release to shoot.')
   }else{
-    coach('Bend it back','Hold → to curl the ball towards goal. In a match, tap for a smaller bend.')
+    coach('Bend it back','Press → to curl towards goal. This kick is paused until you press it.')
   }
   $('hints').innerHTML=complete?hint('Space',resume)+hint('R','Repeat lesson'):
     step===1?hint('← →','Aim')+hint('↑ ↓','Height'):hint('Space','Hold · release in green')
@@ -108,7 +124,13 @@ function lessonAim(){
     return
   }
   aim.y=target.y
-  lesson.step=2;held.clear();show('toast',false);sound.play('tick');refresh()
+  lesson.step=2;held.clear();show('toast',false);sound.play('tick')
+  // Allow overlapping keys. A player can start holding Space during aim.
+  if(lesson.charging){
+    s.trigger=lesson.charging;s.charge=0
+    held.set(s.trigger,0)
+  }
+  refresh()
 }
 function duelHud(){
   const d=s.duel,live=d.status==='playing',won=d.status==='won'
@@ -131,16 +153,18 @@ function refresh(){
   const score=pr?Number(s.counted&&r?.type==='Goal'):homeNow()
   text('home',score);text('away',pr?0:cup.round+1);text('opp',pr?'ALB':opponents[cup.round])
   text('minute',pr?'∞':golden?'PK':mins[cup.round][cup.index]+'′')
-  text('league',(pr?'Training ground':'Cup  /  '+rounds[cup.round])+'  /  '+c.level)
-  text('chance',pr?'Practice   /   '+pad(c.type+1):golden?'Deciding penalty':'Chance  '+pad(cup.index+1)+'  /  05')
+  text('league',(s.lesson?'Guided kick':pr?'Training ground':'Cup  /  '+rounds[cup.round])+'  /  '+c.level)
+  text('chance',s.lesson?'Tutorial':pr?'Practice   /   '+pad(c.type+1):golden?'Deciding penalty':'Chance  '+pad(cup.index+1)+'  /  05')
   text('type',start?types[c.type]:stage==='serve'?'Incoming':pass?(pass.loft?'Header':'Volley'):types[c.type])
   text('metres',round(start?pass.range:hypot(s.a.z,s.a.x))+' m')
   show('mode',aim||start||stage==='serve')
-  show('targetPanel',start);show('meter',start||aim&&s.lesson?.step!==1)
+  show('welcome',welcome)
+  show('cupExit',pr)
+  show('targetPanel',start);show('meter',!welcome&&(start||aim&&s.lesson?.step!==1))
   updateCurlHud()
-  show('clock',!s.lesson&&(aim||start))
+  show('clock',!welcome&&!s.lesson&&(aim||start))
   show('tutorial',false)
-  text('curlPrompt',s.lesson?'Hold right':'Tap to curl')
+  text('curlPrompt',s.lesson?'Press right':'Tap to curl')
   show('result',finished);show('replay',s.replay)
   if(finished){
     let good=r.type==='Goal'
@@ -153,7 +177,7 @@ function refresh(){
   }
   show('duel',stage==='duel')
   if(stage==='duel')duelHud()
-  show('footer',!s.spin?.open&&!['action','loss','duel'].includes(stage)||s.replay)
+  show('footer',!welcome&&!s.spin?.open&&!['action','loss','duel'].includes(stage)||s.replay)
   const shoot=hint('Space',s.charge>=0?'Release in green':s.storedCharge!=null?'Hold to resume charge':start?'Hold to cross · release in green':'Hold · release in green')
   const hints=aim?hint('← →','Initial aim')+hint('↑ ↓','Height')+(c.type===4?hint('A D','Cut'):'')+shoot:
     start?hint('← →','Runner')+hint('↑ ↓','Delivery')+shoot:
@@ -217,8 +241,19 @@ function endCurl(){
   held.delete('ArrowRight')
   updateCurlHud()
 }
+// The lesson continues after a single directional press. In the match,
+// how long the player holds the key controls the amount of bend.
+function lessonCurl(){
+  if(s.lesson.curlStarted)return
+  s.lesson.curlStarted=true
+  turn(s,.20)
+  show('tutorial',false)
+  text('curlPrompt','Curling right')
+  updateCurlHud()
+}
 function flightStep(dt){
-  const result=stepCurl(s,dt,Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft')))
+  const direction=s.lesson?1:Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
+  const result=stepCurl(s,dt,direction)
   if(!s.spin.open){
     endCurl()
     if(s.stage==='serve')refresh()
@@ -237,6 +272,7 @@ function strike(){
   s.r=resolve(s.c,s.shot)
   held.clear();beginCurl(s,aim)
   animateShot(false)
+  if(s.lesson?.rightDown)lessonCurl()
 }
 function lose(type,tip,cut=null){
   endCurl()
@@ -328,22 +364,22 @@ function parkCharge(){
   s.storedCharge=s.charge
   s.charge=-1
 }
-function openMenu(){
+function openMenu(row=isPractice()?1:0){
   if(post)closePost()
   menu=true;held.clear()
   parkCharge()
-  selected=0
+  selected=row
   show('overlay',true);show('hud',false);$('panel').className=''
   paintMenu()
 }
 function paintMenu(){
-  const rows=['Resume','Cup run',...types,'Difficulty']
+  const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to cup':'Cup run',...types,'Difficulty']
   const stat=(q,name)=>q+' '+name+(q===1?'':'s')
-  let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?rounds[cup.round]:i===8?'‹  '+sessionLevel+'  ›   ·   X':i-1)+'</span></div>').join('')
+  let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?(isPractice()?'P':rounds[cup.round]):i===8?'‹  '+sessionLevel+'  ›   ·   X':i-1)+'</span></div>').join('')
   const keys=[['← →   /   ↑ ↓','Initial aim & height'],['Space','Hold and release in green'],['←   /   →','Curl left or right after release'],['R   /   N','Retry / next practice setup'],['C   /   V','Camera / replay after shot'],['T   /   F','Tutorial / fullscreen'],['M',soundLabel()+' · Press M to '+(career.muted?'unmute':'mute')]]
   let how=[
     'Aim where the shot starts. Release Space in green, then tap ← to bend slightly left or → to bend right. Full curl can send it wide.',
-    'Five attacks per round. A tie goes to a deciding penalty. You get one retry per match and unlimited practice.',
+    'Press P to go straight back to your cup. Five attacks per round. A tie goes to a deciding penalty. You get one retry per match and unlimited practice.',
     'Aim just past the wall. Release Space in green, then press the arrow towards goal. Tap for a little bend or hold for more.',
     'The incoming ball keeps moving. Aim and release before the finish clock runs out.',
     'The keeper reads your body. Start towards one corner and switch while charging.',
@@ -438,38 +474,69 @@ $('soundSwitch').addEventListener('click',()=>{
   $('soundSwitch').blur()
   toggleSound()
 })
+for(const [id,action] of [['kickOff',playCup],['learnKick',startLesson],['cupExit',playCup],['lessonSkip',finishLesson]]){
+  $(id).addEventListener('click',()=>{
+    $(id).blur()
+    sound.unlock()
+    action()
+  })
+}
 function down(event){
   if(!view||!allowed.includes(event.code)||event.metaKey||event.ctrlKey||event.altKey)return
   event.preventDefault()
   let k=map[event.code]||event.code
   if(event.repeat||held.has(k))return
-  if(k==='KeyM'||(event.target===$('soundSwitch')&&(k==='Space'||k==='Enter'))){
-    $('soundSwitch').blur()
-    toggleSound()
-    return
-  }
+  const go=k==='Space'||k==='Enter'
+  if(go&&event.target instanceof HTMLButtonElement){event.target.click();return}
+  if(k==='KeyM'){$('soundSwitch').blur();toggleSound();return}
   sound.unlock()
   if(k==='KeyF'){
     try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>message('Fullscreen unavailable'))}catch{message('Use the browser fullscreen command')}
     return
   }
-  const go=k==='Space'||k==='Enter'
-  if(k==='KeyT'&&!post){startLesson();return}
+  // Navigation is available at every step, even while waiting for curl,
+  // in fullscreen where Esc may be consumed, and on the result screen.
+  if(k==='KeyP'){playCup();return}
+  if(k==='KeyT'&&!post){
+    if(s.lesson)finishLesson()
+    else startLesson()
+    return
+  }
+  if(welcome){
+    dismissWelcome()
+    if(go||k==='Escape')return
+  }
+  if(k.startsWith('Digit')){
+    if(s.lesson)finishLesson(false)
+    if(post)closePost()
+    pick(Number(k.slice(-1))+1);return
+  }
+  if(k==='Escape'||k==='KeyH'){
+    if(s.lesson){
+      if(k==='Escape'){finishLesson();return}
+      finishLesson(false)
+    }
+    if(menu)closeMenu()
+    else openMenu()
+    return
+  }
   if(s.lesson){
-    if(k==='Escape'||(s.stage==='result'&&go)){finishLesson();return}
-    if(k==='KeyR'){startLesson();return}
+    if(s.stage==='result'&&go){finishLesson();return}
+    if(k==='KeyR'&&s.stage==='result'){startLesson();return}
     if(s.lesson.step===1&&!arrow.includes(k)){
-      if(go)message('Aim at the gold target first')
+      if(go){s.lesson.charging=k;message('Aim at the gold target first')}
       return
     }
-    if(s.lesson.step===2&&!go)return
-    if(s.lesson.step===3&&k!=='ArrowRight'){
-      if(s.spin?.open&&k==='ArrowLeft')message('Hold → to bend right')
+    if(s.lesson.step===2&&!go){
+      if(k==='ArrowRight')s.lesson.rightDown=true
+      return
+    }
+    if(s.lesson.step===3){
+      if(s.spin?.open&&k==='ArrowRight'){held.set(k,0);lessonCurl()}
+      else if(s.spin?.open&&!s.lesson.curlStarted)message('Press → to curl or P to play the cup')
       return
     }
   }
-  if(k==='Escape'||k==='KeyH'){if(menu)closeMenu();else openMenu();return}
-  if(k.startsWith('Digit')){if(post)closePost();pick(Number(k.slice(-1))+1);return}
   if(post){if(go)closePost();return}
   if(menu){
     if(k==='KeyX'||selected===8&&['ArrowRight','ArrowLeft'].includes(k)){selected=8;difficulty(k==='ArrowLeft'?-1:1);return}
@@ -516,6 +583,10 @@ function down(event){
 function up(event){
   if(!s)return
   const k=map[event.code]||event.code
+  if(s.lesson){
+    if(k===s.lesson.charging)s.lesson.charging=null
+    if(k==='ArrowRight')s.lesson.rightDown=false
+  }
   held.delete(k);styleKeys()
   if(s.spin?.open)updateCurlHud()
   if(k===s.trigger&&s.charge>=0&&!menu&&!post&&(s.stage==='aim'||s.stage==='setup')){
@@ -588,8 +659,7 @@ function step(dt){
     s.loss.time+=dt
     if(s.loss.time>1.16){s.stage='result';s.celebration=0;refresh()}
   }else if(s.stage==='action'){
-    // Pause the run-up while the player reads the cue or finds the key.
-    if(s.lesson&&s.spin?.open&&s.spin.amount<.999&&!held.has('ArrowRight'))return
+    if(s.lesson&&!s.lesson.curlStarted)return
     let last=s.t
     const slow=s.replay?.5:s.t>s.r.t-.105&&s.t<s.r.t+.22?.63:1
     s.t=s.spin?.open&&!s.replay?flightStep(dt):s.t+dt*slow
@@ -604,7 +674,8 @@ function frame(now){
   const idle=!held.size&&(!s.active&&['aim','setup'].includes(s.stage)||s.stage==='result')
   if(elapsed>=(idle?22:0)&&!document.hidden&&!menu&&!post){
     const dt=clamp(elapsed*.001,0,.074);prior=now
-    step(dt);view.draw(s,dt)
+    if(!welcome)step(dt)
+    view.draw(s,dt)
   }else if(menu||post)prior=now
   requestAnimationFrame(frame)
 }
@@ -614,6 +685,7 @@ window.addEventListener('blur',()=>{
   held.clear()
   if(!s)return
   if(s.lesson){
+    s.lesson.charging=null;s.lesson.rightDown=false
     if(s.charge>=0){s.charge=-1;refresh()}
     styleKeys();return
   }
@@ -629,7 +701,13 @@ function boot(){
     cup.home+=cup.pending
     next()
   }
-  if(!career.tutorialDone&&!post)startLesson()
+  if(!post&&!career.tutorialDone&&!career.tutorialOffered){
+    // Even if storage is blocked, a reload must take the player to the cup.
+    welcome=!career.shots&&!cup.index&&!cup.round&&performance.getEntriesByType('navigation')[0]?.type!=='reload'
+    career.tutorialOffered=true
+    save()
+    refresh()
+  }
   view.draw(s,0)
   show('loading',false)
   prior=performance.now();requestAnimationFrame(frame)

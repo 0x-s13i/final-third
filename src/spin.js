@@ -43,7 +43,7 @@ export function stepCurl(s,dt,direction){
   const spin=s.spin
   const remaining=spin.total-spin.age
   const used=Math.min(dt,remaining)
-  if(direction)turn(s,direction*used*1.76)
+  if(direction)turn(s,direction*used*(spin.pass?1.76:1.45))
   spin.age+=used
   if(remaining<=dt+1e-9)spin.open=false
   if(spin.age<spin.run)return spin.age-spin.run

@@ -72,6 +72,19 @@ em{color:var(--green);font-style:inherit}
 #clock svg{height:1.28em;width:1.28em}
 #clockFill{position:absolute;height:.22em;left:0;right:0;bottom:0;background:var(--green);transform-origin:left}
 #seconds{min-width:1.28em}
+.navAction{font:inherit;display:inline-flex;justify-content:center;align-items:center;gap:.56em;background:#ffffff10;color:white;border:1px solid #ffffff50;border-radius:5px;pointer-events:auto;cursor:pointer;padding:.57em .9em}
+.navAction:hover,.navAction:focus-visible{border-color:var(--green);background:#263953}
+.navAction.primary{color:var(--navy);background:var(--green);border-color:var(--green)}
+.navAction.primary:hover,.navAction.primary:focus-visible{background:#ecffab;border-color:white}
+.navAction.primary kbd{color:inherit;border-color:#06122369;background:#fff4;box-shadow:inset 0 -2px #07112215}
+#cupExit{margin-top:1.1em;font-size:.94em;padding:.4em .75em;box-shadow:0 .25em 1em #030a1980}
+#welcome{position:absolute;bottom:7.5vh;right:var(--pad);width:min(28em,43vw);padding:1.35em 1.55em 1.48em;border:1px solid #ffffff30;border-top:.26em solid var(--green);border-radius:6px;background:linear-gradient(120deg,#12233af7,#050e1df7);box-shadow:0 .35em 1.35em #01081c55;text-shadow:none}
+#welcome h2{font-size:2.65em}
+#welcome .caption{display:flex;align-items:center;color:var(--green);gap:.7em;margin-bottom:.7em}
+#welcome .caption:before{content:'';width:2em;height:.2em;background:var(--green)}
+#welcome p{font-weight:500;margin:.65em 0 1.25em;font-size:1.08em;line-height:1.42;text-wrap:pretty;color:#edf2fb}
+#welcome .actions{display:flex;gap:.75em}
+#welcome .actions button{flex:1;white-space:nowrap}
 #tutorial{position:absolute;top:3.5vh;left:50%;transform:translateX(-50%);width:min(29em,36vw);padding:.72em 1.05em .9em;border:1px solid #ffffff30;border-radius:6px;background:linear-gradient(115deg,#12233af7,#050e1df7);box-shadow:0 .35em 1.35em #01081c55;text-shadow:none}
 .lessonHead{display:flex;align-items:center;gap:.72em;white-space:nowrap}
 .lessonBadge{background:#ffdd78;color:var(--navy);padding:.27em .61em;border-radius:3px;font-size:.73em;letter-spacing:.12em;text-transform:uppercase}
@@ -80,11 +93,24 @@ em{color:var(--green);font-style:inherit}
 #lessonProgress span{height:.25em;flex:1;transform:skewX(-14deg);background:#ffffff3b}
 #lessonProgress .done{background:#a9ce50}
 #lessonProgress .active{background:var(--green);box-shadow:0 0 .46em #d1ff4759}
-#lessonSkip{display:flex;gap:.48em;align-items:center;margin-left:auto;font-size:.89em;color:#e1e9f9}
+#lessonSkip{cursor:pointer;pointer-events:auto;background:none;border:0;padding:0;font:inherit;display:flex;gap:.48em;align-items:center;margin-left:auto;font-size:.89em;color:#e1e9f9}
+#lessonSkip:hover,#lessonSkip:focus-visible{color:var(--green)}
 #lessonSkip kbd{font-size:.93em;height:1.74em;text-transform:uppercase}
 #lessonTitle{margin:.26em 0 .12em;font-size:1.62em;line-height:1.06;color:white}
 #lessonCopy{margin:0;line-height:1.32;font-size:1.04em;font-weight:500;color:#eef4ff;text-wrap:pretty}
 #tutorial:not([hidden])~#toast{top:22vh}
+@media(max-width:850px){
+  #welcome{width:min(30em,47vw);padding:1em 1.2em}
+  #welcome .navAction{padding:.5em}
+}
+@media(max-width:660px) and (orientation:landscape){
+  #welcome{font-size:clamp(9px,1.66vw,11px)}
+  #welcome h2{font-size:2.2em}
+}
+@media(orientation:portrait){
+  #welcome{width:min(92vw,31em);right:50%;transform:translateX(50%);bottom:4vh}
+  #hud:has(#welcome:not([hidden])) #mode{display:none}
+}
 @media(max-width:975px) and (min-width:901px){
   #tutorial{width:36vw;left:calc(46.9vw + 3.9em)}
 }
@@ -93,7 +119,7 @@ em{color:var(--green);font-style:inherit}
   #tutorial{width:39vw;left:54%;font-size:clamp(10px,1.57vw,12px);padding:.55em .8em .7em}
 }
 @media(max-width:900px) and (orientation:portrait){
-  #tutorial{top:calc(4.55vh + 5.6em);width:min(90vw,30em)}
+  #tutorial{top:calc(4.55vh + 8.3em);width:min(90vw,30em)}
   #tutorial:not([hidden])~#toast{top:calc(4.55vh + 14.2em)}
 }
 @media(max-height:520px){
@@ -197,6 +223,7 @@ h2{font-size:1.72em}
 <div class="time" id="minute">18′</div>
 </div>
 <div class="league"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round"><path d="M6 3H18Q18 15 12 15Q6 15 6 3ZM6 5H2Q2 11 8 11M18 5H22Q22 11 16 11M12 15V20M7 21H17"/></svg><span id="league"></span></div>
+<button id="cupExit" class="navAction primary" type="button" aria-keyshortcuts="P" hidden><kbd>P</kbd> Play cup</button>
 </div>
 <div>
 <div class="wordmark"><svg viewBox="0 0 38 29"><path fill="#d1ff47" d="M9 1H38L35 8H6ZM5 11H28L25 18H2ZM1 21H16L13 28H0Z"/></svg>Final&nbsp;<em>Third</em></div>
@@ -206,12 +233,21 @@ h2{font-size:1.72em}
 </button>
 </div>
 </header>
+<section id="welcome" aria-labelledby="kickOffTitle" hidden>
+<div class="caption">How to play</div>
+<h2 id="kickOffTitle">Your first kick</h2>
+<p>Aim with the arrow keys. Hold Space and release in green to shoot. Press ← or → after release to curl the ball.</p>
+<div class="actions">
+<button id="kickOff" class="navAction primary" type="button" aria-keyshortcuts="Enter Space P"><kbd>ENTER</kbd> Play cup</button>
+<button id="learnKick" class="navAction" type="button" aria-keyshortcuts="T"><kbd>T</kbd> Tutorial</button>
+</div>
+</section>
 <section id="tutorial" aria-labelledby="lessonTitle" hidden>
 <div class="lessonHead">
-<span class="lessonBadge">Practice</span>
+<span class="lessonBadge">Tutorial</span>
 <span id="lessonStep">1 / 3</span>
 <div id="lessonProgress" aria-hidden="true"><span class="active"></span><span></span><span></span></div>
-<span id="lessonSkip"><kbd>Esc</kbd> Skip</span>
+<button id="lessonSkip" type="button" aria-keyshortcuts="Escape"><kbd>Esc</kbd> <span id="lessonExitText">Exit</span></button>
 </div>
 <div aria-live="polite" aria-atomic="true">
 <h2 id="lessonTitle">Line up your shot</h2>

@@ -119,7 +119,7 @@ async function run(page) {
 
   await page.goto(artifact)
   await boot()
-  if (await visible('#tutorial')) await tap('Escape')
+  if (await visible('#welcome')) await tap('Enter')
   await win('header')
   await win('volley')
   await lose('header', true)

@@ -96,7 +96,10 @@ export function shotPath(c,a,aim,header=false){
   const T=dist/(speed*.951),drop=(power-.72)*(.96+dist*.096)*(header?.8:1)
   const line=point(aim.x,aim.y+drop,0)
   const height=(1.24*T*T+max(0,a.z-16)*.115)*(header?.76:1)
-  const {lateral,spinAt,rotationAt}=sidespin(dist,T,bend,aim.turns,header?.19:1)
+  // Long kicks get more time to bend. Limit their spin rate so the entire
+  // arc stays playable even when a slower ball is hit from the widest spot.
+  const strength=header?.15:.65*min(1,(24/dist)**2)
+  const {lateral,spinAt,rotationAt}=sidespin(dist,T,bend,aim.turns,strength)
   function at(t){
     const p=blend(a,line,t)
     p.y+=4*height*t*(1-t)
@@ -131,13 +134,16 @@ export function keeperPlan(c,shot){
   const swerve=clamp(abs(shot.curl)*(contact/T)**2/1.55)
   const reaction=.132+.12*swerve+misread*.13-.067*max(0,read)
   let maxReach=clamp(.88+max(0,contact-reaction)*4.38,.88,2.97)
-  if(penalty)maxReach=2.23+.66*(1-power)+.19*read-.22*swerve
+  // At eleven metres the keeper has already shifted in response to the aim.
+  // Reward placement without giving the keeper a second full read in the dive.
+  if(penalty)maxReach=2.04+.44*(1-power)-.12*swerve
   if(c.type===4)maxReach+=.14
-  maxReach+=.081*c.round+(c.elite?.154:0)+.13*read
+  maxReach+=.081*c.round+(c.elite?.154:0)+(penalty?.07:.13)*read
   maxReach-=.22*(c.assist||0)
   // A slow scuffed shot gives time for extra footwork beyond a normal dive.
   maxReach+=clamp((.55-power)*2.25)*.94
-  const high=clamp(2.52-.14*diff+.045*c.round,.85,2.43)
+  // From a distant free kick the keeper has time to push up off both feet.
+  const high=clamp(2.52-(c.type===0?.11:.14)*diff+.045*c.round,.85,2.43)
   const reach=maxReach-abs(p.y-1)*.235-.09*swerve
   const save=diff<=reach&&p.y<=high
   const extension=min(diff,max(.2,reach)),end=start+dir*max(0,extension-1.18)

@@ -15,15 +15,15 @@ const artifact = resolve(__dirname, 'dist/index.html')
 // Force four weak shots in the first round to test the deciding penalty.
 const matches = [
   ['quarter-final', 'alb', [
-    ['free kick',-59,0,10,17], ['volley',-18,1,0,1], ['penalty',-22,0,0,1],
+    ['free kick',-53,0,12,17], ['volley',-18,1,0,1], ['penalty',-22,0,0,1],
     ['cross',-18,1,0,1,13,3], ['breakaway',-22,0,0,1], ['penalty',26,0,0,17]
   ]],
   ['semi-final', 'nth', [
-    ['breakaway',-22,0,-6,15], ['corner',18,-1,0,11,17,0], ['free kick',59,0,-10,17],
+    ['breakaway',-22,0,-6,15], ['corner',18,-1,0,11,17,0], ['free kick',53,0,-12,17],
     ['volley',-31,1,0,13], ['penalty',26,0,0,17]
   ]],
   ['final', 'bay', [
-    ['cross',-18,1,0,13,13,6], ['free kick',19,10,0,17], ['breakaway',22,0,6,15],
+    ['cross',-18,1,0,13,13,6], ['free kick',19,11,0,17], ['breakaway',25,0,6,15],
     ['corner',-25,10,0,11,17,0], ['volley',31,1,0,13]
   ]]
 ]
@@ -66,6 +66,9 @@ async function run(page) {
     await page.keyboard.down(key)
     await advance(frames)
     assert.equal(await page.$eval('#flightCurl'+(key==='ArrowLeft'?'Left':'Right'),el=>el.classList.contains('active')),true)
+    const fill = await page.$eval('#flightCurlFill', el => el.offsetWidth / el.parentElement.offsetWidth)
+    if (frames === 12) assert.ok(fill >= .49, 'A sustained hold should reach full curl')
+    if (frames === 6) assert.ok(fill > 0 && fill < .49, 'A shorter hold should allow partial curl')
     await page.keyboard.up(key)
   }
   const text = async selector => {
@@ -79,14 +82,18 @@ async function run(page) {
     assert.equal(await text('#home'), String(home))
     assert.equal(await text('#away'), String(away))
   }
-  const tutorialVisible = () => page.evaluate(() => !!document.querySelector('#tutorial')?.getClientRects().length)
+  const isVisible = selector => page.$eval(selector, el => !!el.getClientRects().length)
   await page.setViewport({width:1024, height:640, deviceScaleFactor:1})
   await page.goto(pathToFileURL(artifact).href)
   await advance(2)
   await advance(-1)
   await advance(2)
   await page.evaluate(() => document.fonts.ready)
-  if (await tutorialVisible()) await tap('Escape')
+  assert.ok(await isVisible('#welcome'), 'A fresh player should see the welcome screen')
+  assert.equal(await isVisible('#tutorial'), false)
+  await tap('Escape')
+  assert.equal(await isVisible('#welcome'), false)
+  assert.equal(await isVisible('#tutorial'), false)
   assert.match(await text('#league'),/pro$/)
   assert.equal(await text('#seconds'),'9.7')
   await tap('x')
@@ -96,6 +103,9 @@ async function run(page) {
   assert.equal(await text('#seconds'),'11.7')
   await tap('x')
   assert.match(await text('#league'),/pro$/)
+  const releaseWindow = () => page.$eval('#sweet', el => el.offsetWidth / el.parentElement.offsetWidth)
+  const openingWindow = await releaseWindow()
+  assert.ok(openingWindow > 0, 'The free kick should show a release window')
   let goals = 0, assists = 0
   for (const [round, [name, opponent, shots]] of matches.entries()) {
     let home = 0
@@ -122,6 +132,9 @@ async function run(page) {
       }
       await visible('#meter')
       assert.equal(await text('#type'), crossing ? (kind === 'corner' ? 'header' : 'volley') : kind)
+      if (round === 0 && kind === 'penalty') {
+        assert.ok(await releaseWindow() > openingWindow, 'Penalties should allow a wider release window than free kicks')
+      }
       await tap(taps > 0 ? 'ArrowRight' : 'ArrowLeft', Math.abs(taps))
       await tap(height > 0 ? 'ArrowUp' : 'ArrowDown', Math.abs(height))
       await shoot(frames)
@@ -185,6 +198,8 @@ async function run(page) {
   assert.equal(await text('#outcome'),'claimed')
   await tap('6')
   await shoot(17)
+  assert.equal(await text('#duelStatus'), '1 / 2')
+  assert.equal(await text('#duelFeedback'), 'too late')
   assert.equal(await text('#outcome'),'headed clear')
   await tap('4')
   await tap('ArrowDown')
@@ -204,7 +219,8 @@ async function run(page) {
   await advance(2)
   await advance(-1)
   await advance(2)
-  assert.equal(await tutorialVisible(), false, 'The skipped tutorial should stay dismissed after reload')
+  assert.equal(await isVisible('#welcome'), false, 'The dismissed welcome should stay hidden after reload')
+  assert.equal(await isVisible('#tutorial'), false, 'Reload should return directly to the cup')
   assert.match(await text('#league'),/pro$/)
   await tap('Escape')
   await tap('ArrowUp')
@@ -214,13 +230,13 @@ async function run(page) {
   await tap('x')
   await tap('1')
   assert.equal(await text('#seconds'),'9.7')
-  await tap('ArrowLeft',53)
+  await tap('ArrowLeft',49)
   await shoot(16)
   assert.equal(await text('#outcome'),'wide')
   await tap('r')
   await shoot(16)
   await advance(16) // 0.8 s after release. Already in flight, past the 0.7 s run-up.
-  await curl('ArrowRight',5)
+  await curl('ArrowRight',6)
   assert.equal(await text('#outcome'),'goal!')
   assert.match(await text('#summary'),/curling finish/)
   await tap('v')
@@ -230,10 +246,10 @@ async function run(page) {
   assert.equal(await text('#home'),'1')
   await tap('1')
   await tap('n') // mirrored wall, test the other direction
-  await tap('ArrowRight',53)
+  await tap('ArrowRight',49)
   await shoot(16)
   await advance(16)
-  await curl('ArrowLeft',5)
+  await curl('ArrowLeft',6)
   assert.equal(await text('#outcome'),'goal!')
   console.log('PASS — both arrow directions in flight, no curl on replay, three levels and Pro on reload')
   console.log('PASS — frozen clock, charge resume, keeper claim, defensive clearances, timeouts and Elite')

@@ -44,7 +44,6 @@ async function run(page) {
   }
   await page.goto(pathToFileURL(resolve(__dirname, 'dist/index.html')).href)
   await start(true)
-  await page.keyboard.press('Escape') // Skip the guided kick before the menu checks.
   await page.keyboard.press('m')
   await check(false)
   await page.reload()

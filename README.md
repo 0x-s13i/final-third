@@ -10,15 +10,17 @@ Use a keyboard and a desktop browser with WebGL 2. You can also save the built H
 
 ## Your first free kick
 
-The first time you play, a guided free kick waits while you aim, charge and curl. Follow the gold target. The meter pauses in green and the run-up waits for you to press **→**. Press **Space** after the goal to start the cup, **R** to repeat, or **Esc** to skip at any point. Your browser remembers completion or skipping where local storage is available.
+The first screen shows the controls. Press **Enter** to play the cup or **T** for a guided free kick. The tutorial waits for you to aim at the gold target, release Space in green and press **→**. It helps you finish the bend. In a match, hold the arrow for more spin.
 
-Press **T** to replay the tutorial during a match or practice. Your current chance pauses and resumes where you left it. Tutorial shots never affect your cup, retries, statistics or the keeper’s memory.
+**P** takes you straight to your cup from any tutorial step or practice session. **T** or **Esc** leaves the lesson and returns to the screen you came from. The on-screen **Play cup** and **Exit** buttons work too. After the guided shot, **R** repeats it. Tutorial shots never affect cup progress, retries, statistics or the keeper’s memory.
+
+Reloading the page leaves practice and the tutorial. The game opens your saved cup on Pro, or starts a fresh cup if your browser blocks saves.
 
 Press **1** for the opening free kick with match timing and unlimited retries. On **Pro**, the clock gives you 9.7 seconds from your first aim or charge. Take a moment to study the wall before starting.
 
-1. Hold **←** to aim about **1.8 metres outside the left post** (roughly a quarter of the goal’s width beyond it, at x = −5.5 m). Release the arrow and keep the default height.
+1. Hold **←** to aim about **1.1 metres outside the left post** (x = −4.84 m). Release the arrow and keep the default height.
 2. Hold **Space** and release near **74%**, while the meter says **Release now**.
-3. Immediately **press and hold →** through the run-up for at least half a second. The ball starts wide of the wall and bends right towards the inside of the left post.
+3. Immediately **press and hold →** through the run-up for about 0.6 seconds. The ball starts wide of the wall and bends right towards the inside of the left post.
 4. Press **V** after the result to review the strike. Press **R** to try again with the same aim.
 
 ## Aim and curl
@@ -41,7 +43,8 @@ The power meter fills once. Tapping Space can leave a shot short. Holding too lo
 | Space or Enter | Hold to charge, release to strike. Press after a result to continue |
 | A / D | Cut left or right on a breakaway |
 | Space or Enter in a corner duel | Tap once in each green zone, then charge the finish |
-| T | Play the guided free kick. Press Esc to skip and resume play |
+| P | Return directly to the cup from practice or the tutorial |
+| T | Start or leave the guided free kick |
 | R | Retry the chance. In the cup, use it once per match after a result |
 | N | Move to the next practice setup |
 | V | Replay a completed shot. Press Space or Enter to end the replay |
@@ -62,18 +65,18 @@ Changes while aiming or setting up a delivery take effect immediately. Your rema
 | Level | Free kick in practice | What changes |
 | --- | --- | --- |
 | Normal | 11.7 s | More time to aim and curl, slower charging and a wider green band. |
-| Pro | 9.7 s | About 0.29 seconds to release in green, with some help keeping clean shots inside the posts. |
+| Pro | 9.7 s | The opening green zone lasts about 0.21 seconds on free kicks and 0.34 seconds on penalties. |
 | Elite | 6.2 s | The shortest clocks, narrowest green band and strongest keepers. |
 
 ## Practice and timing
 
-Press a number to jump into practice. Each type has six setups, with changes to the angle, side or defending positions. **R** retries the same setup. **N** changes it. Open **Esc → Cup run** to return to the suspended match.
+Press a number to jump into practice. Each type has six setups, with changes to the angle, side or defending positions. **R** retries the same setup. **N** changes it. Press **P** or **Esc → Return to cup** to resume the match.
 
 | Key | Chance | Pro clock in practice | Tactic |
 | --- | --- | --- | --- |
-| 1 | Free kick | 9.7 s | Curl around the jumping wall after release or give the shot enough height to clear it. |
+| 1 | Free kick | 9.7 s | Aim just beyond the wall and curl back in. The keeper adjusts if you repeatedly shoot to the same side. |
 | 2 | Volley | 3.7 s | The pass comes automatically. Prepare the shot as it approaches. |
-| 3 | Penalty | 6.7 s | The keeper watches your aim and remembers recent shots. Try switching sides while charging. |
+| 3 | Penalty | 6.7 s | Try a firm, low strike into a corner. You can also switch sides while charging to wrong-foot the keeper. |
 | 4 | Cross | 6.3 s to deliver | Switch runners as the markers move. Watch for **Open**. |
 | 5 | Breakaway | 5.5 s | Cut across a chasing defender and shoot before the keeper closes the angle. |
 | 6 | Corner | 6.7 s to deliver | Find an open runner or take on a marker when **Marked · Duel** appears. |
@@ -121,7 +124,7 @@ The browser tests use Puppeteer Core and an installed Chromium browser. Set CHRO
 CHROME_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:cup
 ```
 
-Run **npm run test:tutorial** with the same CHROME_PATH to check the lesson, its saved completion and the return to a match or practice.
+Run **npm run test:tutorial** with the same CHROME_PATH to check the first visit, overlapping keys, exits, reloading during the lesson and blocked browser storage.
 
 Run **npm run test:duel** to check both corner finishes, failed challenges, pausing and key repeats.
 

@@ -17,6 +17,7 @@ async function run(page) {
     let queue = [], now
     window.requestAnimationFrame = fn => queue.push(fn)
     window.advance = count => {
+      if(count<0)now=performance.now()
       now ??= performance.now()
       for (let i = 0; i < count; i++) {
         const batch = queue
@@ -36,18 +37,23 @@ async function run(page) {
   const visible = selector => page.$eval(selector, el => el.getClientRects().length > 0)
   const text = selector => page.$eval(selector, el => el.innerText.trim().replace(/\s+/g, ' ').toLowerCase())
   const boot = async () => {
-    await advance(4)
+    await advance(2)
+    await advance(-1)
+    await advance(2)
     await page.evaluate(() => document.fonts.ready)
     assert.deepEqual(errors, [])
   }
   const lesson = async n => {
     assert.ok(await visible('#tutorial'), 'Expected the tutorial at step ' + n)
     assert.equal(await text('#lessonStep'), n + ' / 3')
+    assert.ok(await visible('#cupExit'))
     assert.equal(await visible('#clock'), false)
     assert.equal(await visible('#result'), false)
   }
   const cup = async () => {
     assert.equal(await visible('#tutorial'), false)
+    assert.equal(await visible('#welcome'), false)
+    assert.equal(await visible('#cupExit'), false)
     assert.ok(await visible('#clock'))
     assert.equal(await text('#league'), 'cup / quarter-final / pro')
     assert.equal(await text('#chance'), 'chance 01 / 05')
@@ -67,6 +73,19 @@ async function run(page) {
 
   await page.goto(artifact)
   await boot()
+  assert.ok(await visible('#welcome'))
+  assert.equal(await visible('#tutorial'), false)
+  await advance(12)
+  await tap('t')
+  await lesson(1)
+  await hold('ArrowLeft', 34)
+  await lesson(2)
+  await page.reload()
+  await boot()
+  await cup()
+  console.log('PASS — first visit offers a choice and reloading an unfinished lesson returns to the cup')
+
+  await tap('t')
   await lesson(1)
   await tap('ArrowLeft')
   await tap('Space')
@@ -94,7 +113,7 @@ async function run(page) {
   await advance(42) // Longer than the usual window for applying curl.
   await lesson(3)
   assert.deepEqual(await spinMeter(), waiting, 'The curl window ran down before input')
-  await hold('ArrowRight', 12)
+  await tap('ArrowRight') // A short press should not freeze the guided run-up.
   await page.evaluate(() => {
     for (let i = 0; i < 150; i++) {
       if (document.querySelector('#result').getClientRects().length) return
@@ -113,6 +132,46 @@ async function run(page) {
   await cup()
   await checkStats()
   console.log('PASS — lesson completion survives reload and leaves the cup and career untouched')
+
+  // Overlap both key transitions as players commonly do at full speed.
+  await tap('t')
+  await page.keyboard.down('ArrowLeft')
+  await advance(21)
+  await page.keyboard.down('Space')
+  await advance(13)
+  await page.keyboard.up('ArrowLeft')
+  await lesson(2)
+  assert.ok(parseInt(await text('#powerNum'))>0)
+  await advance(24)
+  await page.keyboard.down('ArrowRight')
+  await page.keyboard.up('Space')
+  await page.keyboard.up('ArrowRight')
+  await advance(80)
+  assert.ok(await visible('#result'))
+  assert.equal(await text('#outcome'),'goal!')
+  await tap('p')
+  await cup()
+  console.log('PASS — overlapping aim, charge and curl keys still completes the guided shot')
+
+  await tap('t')
+  await tap('t')
+  await cup()
+  await tap('t')
+  await page.click('#lessonSkip')
+  await cup()
+  await tap('Escape')
+  await tap('t')
+  await lesson(1)
+  await tap('Escape')
+  assert.ok(await visible('#panel'))
+  await tap('Escape')
+  await cup()
+  await tap('t')
+  await tap('h')
+  assert.ok(await visible('#panel'))
+  await tap('p')
+  await cup()
+  console.log('PASS — T toggles, Exit works, and returning to the menu preserves pause')
 
   // Start each clock first so accidentally reloading the chance is detectable.
   for (const practice of [false, true]) {
@@ -136,8 +195,48 @@ async function run(page) {
     await advance(5)
     assert.ok(Number(await text('#seconds')) < remaining, 'Clock failed to resume')
   }
-  assert.deepEqual(errors, [])
   console.log('PASS — T and Escape preserve both cup and practice clocks')
+  await tap('t')
+  await hold('ArrowLeft', 33)
+  await page.keyboard.down('Space')
+  await advance(9)
+  await tap('p')
+  await page.keyboard.up('Space')
+  await cup()
+  assert.equal(await text('#powerNum'), '0%')
+  await tap('t')
+  await tap('3')
+  assert.equal(await visible('#tutorial'), false)
+  assert.equal(await text('#type'),'penalty')
+  await page.click('#cupExit')
+  await cup()
+  await tap('6')
+  await tap('Escape')
+  await tap('Enter')
+  await cup()
+  await tap('t')
+  await hold('ArrowLeft', 33)
+  await hold('Space', 30)
+  await lesson(3)
+  await tap('p')
+  await cup()
+  await checkStats()
+  console.log('PASS — direct cup exits work from practice, the charge, and the waiting curl')
+
+  // A guest whose browser rejects all storage can escape by refreshing too.
+  await page.evaluateOnNewDocument(() => {
+    Object.defineProperty(window,'localStorage',{get(){throw new Error('Storage blocked')}})
+  })
+  await page.goto(artifact+'?guest')
+  await boot()
+  assert.ok(await visible('#welcome'))
+  await page.click('#learnKick')
+  await lesson(1)
+  await page.reload()
+  await boot()
+  await cup()
+  assert.deepEqual(errors, [])
+  console.log('PASS — blocked storage does not trap a guest in the tutorial')
 }
 
 ;(async () => {

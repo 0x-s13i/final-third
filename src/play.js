@@ -58,8 +58,10 @@ export function timing(s){
   let radius=(serve?.093:c.wing?.092:.088)*(c.elite?.65:1)*(1-.07*c.round)*(1-max(0,c.pressure-.6)*.42)
   // Leave room beyond green for a genuine overhit, even on a long corner.
   if(c.assist){
-    // Give Pro a similar real-time window on a fast volley and a standing shot.
-    radius+=c.level==='Pro'?(serve?.032:c.wing?.053:.04):.134*c.assist
+    // Pro puts precision into a set-piece strike, while the penalty taker
+    // has extra time to place the ball without a last-second feint.
+    const proBonus=serve?.032:c.wing?.053:c.type===0?.005:c.type===2?.061:.04
+    radius+=c.level==='Pro'?proBonus:.134*c.assist
     center=min(center,.93-radius)
   }
   const duration=(serve?1.12:c.wing?.92:1.06)*(c.elite?.91:1+.20*c.assist)
@@ -229,8 +231,11 @@ export function advancePlay(s,dt){
   // Read where the player has been looking, with enough lag for a feint.
   c.read=mix(c.read,s.aim.x*(1-.64*c.assist),1-Math.exp(-dt*2.38*speed))
   const shape=c.type===4?s.a.x*c.line/s.a.z:c.type===0?c.start*.85:c.start*.76
-  const watch=c.type===2?.285:c.type===0?.175:.218
-  const target=shape+watch*c.read+.22*speed*sin(3.4*s.age*speed+c.seed)+.22*speed*c.habit
+  // The keeper has more time on a free kick to set up on the side the
+  // striker has favoured. The visible starting position does the work.
+  const watch=c.type===2?.285:c.type===0?.24:.218
+  const history=c.type===0?.82:.22
+  const target=shape+watch*c.read+.22*speed*sin(3.4*s.age*speed+c.seed)+history*speed*c.habit
   c.keeper=mix(c.keeper,clamp(target,-2.81,2.81),1-Math.exp(-dt*4.85*speed))
   c.defenders=c.backs.map((d,i)=>{
     if(d.post)return d
