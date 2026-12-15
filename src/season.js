@@ -1,18 +1,20 @@
 // A fictional run-in after matchday 34. United always occupy the left of
 // the scoreboard (home), including the two trips away from Old Trafford.
 export const START=30, TARGET=37
+// IDs follow the practice menu. The league builds up to crosses (3)
+// and breakaways (4), while 7–10 are the 1v1 and three supplied finishes.
 export const fixtures=[
   {name:'Everton',code:'EVE',away:1,venue:'Old Trafford',
-    types:[0,1,2,3,4],minutes:[48,56,68,79,89],
+    types:[0,8,2,3,4],minutes:[48,56,68,79,89],
     story:'Everton took the lead before the break and silenced the Stretford End.'},
   {name:'Wolves',code:'WOL',away:1,venue:'Molineux',
-    types:[5,4,0,3,2],minutes:[51,63,72,83,90],
+    types:[5,4,9,3,2],minutes:[51,63,72,83,90],
     story:'Wolves have just scored on the counter, but United have a corner in front of the away end.'},
   {name:'Tottenham',code:'TOT',away:2,venue:'Tottenham Hotspur Stadium',
-    types:[4,3,1,5,2],minutes:[46,54,65,77,88],
+    types:[4,3,10,5,2],minutes:[46,54,65,77,88],
     story:'Two down at half-time, United catch Spurs high up the pitch straight from the restart.'},
   {name:'Newcastle',code:'NEW',away:2,venue:'Old Trafford',
-    types:[1,2,5,4,0],minutes:[49,60,74,85,90],
+    types:[1,2,7,4,0],minutes:[49,60,74,85,90],
     story:'Newcastle lead by two with just one half left to save United’s season.'}
 ]
 

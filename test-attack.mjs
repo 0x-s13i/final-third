@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {advanceBuild,newBuild,playRoute,setBuildLevel} from './src/buildup.js'
+import {tapDuel} from './src/beats.js'
+import {advanceBuild,newBuild,newOneOnOne,playRoute,setBuildLevel} from './src/buildup.js'
 import {buildFrame} from './src/buildMotion.js'
 import {createPlay,levels,receivePass,setLevel} from './src/play.js'
 
@@ -114,10 +115,17 @@ test('Defenders leave a way through, punish marked runs and tackle on timeout',(
     assert.ok(m.intercept)
     playRoute(b)
     assert.equal(b.move,m)
-    assert.equal(advanceBuild(b,m.duration),'lost')
+    if(m.route.kind==='dribble'){
+      assert.equal(advanceBuild(b,m.duration),'skill')
+      advanceBuild(b,3)
+      assert.equal(b.skill.status,'lost')
+      assert.equal(advanceBuild(b,.75),'lost')
+    }else{
+      assert.equal(advanceBuild(b,m.duration),'lost')
+      const frame=buildFrame(b)
+      sameSpot(frame.ball,frame.defense[m.intercept.actor].p)
+    }
     assert.equal(advanceBuild(b,.1),undefined)
-    const frame=buildFrame(b)
-    sameSpot(frame.ball,frame.defense[m.intercept.actor].p)
     outcomes.add(b.lost)
 
     const idle=newBuild(seed,0,level)
@@ -171,5 +179,97 @@ test('Clean exchanges earn time only for the final strike',()=>{
       receivePass(earned)
     }
     near(earned.total-standard.total,extra)
+  }
+})
+
+
+test('A clean 1v1 keeps the original runner, ball and selected finish across both camera cuts',()=>{
+  for(const level of levels)for(let seed=0;seed<6;seed++){
+    const b=newOneOnOne(seed,level)
+    const r=b.routes[b.selected],from=b.carrier
+    assert.equal(r.kind,'dribble')
+    assert.ok(!r.open)
+    playRoute(b)
+    const m=b.move,approach=buildFrame({...b,move:{...m,t:m.duration}})
+    assert.equal(advanceBuild(b,m.duration),'skill')
+    sameSpot(buildFrame(b).ball,approach.ball)
+    const d=b.skill
+    assert.equal(d.actor,r.blocker)
+    for(const beat of [1,2]){
+      while(!d.good&&d.status==='playing')advanceBuild(b,1/24)
+      assert.equal(d.good,true)
+      tapDuel(d)
+      assert.equal(d.hits,beat)
+    }
+    assert.equal(d.status,'won')
+    const trick=buildFrame({...b,skill:{...d,elapsed:.72,age:d.age+.72}})
+    assert.equal(advanceBuild(b,.72),'burst')
+    assert.equal(b.skill,null)
+    assert.equal(b.move.intercept,null)
+    assert.equal(b.carrier,from)
+    assert.equal(b.move.route,r)
+    assert.equal(b.move.route.finish,4)
+    const exit=buildFrame(b)
+    sameSpot(exit.ball,trick.ball)
+    for(const group of ['attack','defense'])exit[group].forEach((p,i)=>sameSpot(p.p,trick[group][i].p))
+    assert.equal(advanceBuild(b,b.move.duration),'finish')
+    assert.equal(advanceBuild(b,.5),undefined)
+    assert.ok(b.extra>0&&b.extra<=.8)
+  }
+})
+
+test('Marked dribbles can chain across phases without spending a second chance',()=>{
+  const outcomes=new Set(),moves=new Set()
+  for(const level of levels)for(let seed=0;seed<6;seed++)for(const variant of [0,1]){
+    const b=newBuild(seed,variant,level)
+    for(let n=0;n<b.count;n++){
+      b.selected=b.routes.findIndex(r=>r.kind==='dribble')
+      const route=b.routes[b.selected]
+      while(route.open&&b.age<b.total-.1)advanceBuild(b,.04)
+      assert.ok(!route.open)
+      playRoute(b)
+      assert.equal(advanceBuild(b,b.move.duration),'skill')
+      const d=b.skill
+      moves.add(d.kind)
+      const dt=1/[15,24,30,60,90,120][seed]
+      while(d.status==='playing'){
+        advanceBuild(b,dt)
+        if(d.good)tapDuel(d)
+      }
+      assert.equal(d.status,'won')
+      assert.equal(advanceBuild(b,.75),'burst')
+      const result=advanceBuild(b,b.move.duration)
+      assert.equal(result,n+1===b.count?'finish':'phase')
+      if(result==='phase')assert.equal(b.carrier,route.to)
+      else outcomes.add(route.finish)
+    }
+  }
+  assert.deepEqual(moves,new Set(['Step-over','Body feint']))
+  assert.deepEqual(outcomes,new Set([4,3]))
+})
+
+test('A missed second beat and a late decision cannot restart a take-on',()=>{
+  for(const level of levels){
+    const b=newOneOnOne(0,level)
+    while(b.age+.1<b.total){
+      advanceBuild(b,.04)
+      assert.ok(b.routes.some(r=>r.open))
+    }
+    assert.equal(advanceBuild(b,.2),'move')
+    assert.equal(advanceBuild(b,1),'lost')
+    assert.equal(b.skill,null)
+
+    const attempt=newOneOnOne(1,level)
+    playRoute(attempt)
+    advanceBuild(attempt,attempt.move.duration)
+    const d=attempt.skill
+    while(!d.good)advanceBuild(attempt,.03)
+    tapDuel(d)
+    tapDuel(d)
+    assert.equal(d.status,'lost')
+    assert.ok(d.early)
+    assert.equal(advanceBuild(attempt,1),'lost')
+    assert.equal(attempt.lost,'Tackled')
+    assert.equal(advanceBuild(attempt,1),undefined)
   }
 })

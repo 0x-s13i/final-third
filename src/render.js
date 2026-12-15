@@ -13,6 +13,51 @@ const origin=point(0,0,0)
 function contact(a,yaw,air,head){
   const p=local(a,yaw,head?0:air?-.3:-.2,0,head?.25:air?.75:.34);p.y=0;return p
 }
+// Frame the supply and then settle behind No.10 before the finish clock
+// starts. The square pass needs room for both legs of the move, the chip
+// needs headroom, and the cutback starts almost parallel to the goal line.
+function serviceCamera(s,p,u,endCam,endFocus,fov){
+  const {a,b,layoff}=s.pass
+  const side=s.c.s
+  const cutback=s.scenario.index===0
+  const start=layoff?point(a.x+3.64*side,8.08,a.z+13.8):
+    cutback?point(a.x+7.52*side,6.54,a.z+11.8):point(a.x+2.79*side,5.14,a.z+11.17)
+  const aim=blend(a,layoff||b,layoff?.41:cutback?.19:.19)
+  aim.y=.22
+  const t=layoff?ease((u-.42)/.58):ease(u),arc=sin(PI*u)**2
+  const cam=blend(start,endCam,t)
+  cam.y+=arc*(layoff?2.65:cutback?3.9:2.28)
+  cam.z+=arc*(layoff?1.65:cutback?9.7:8.9)
+  const look=layoff?blend(b,layoff,.44):blend(p,b,cutback?.32:.29)
+  const goal=blend(cam,endFocus,layoff?.3:cutback?.4:.19)
+  const pan=layoff?.68:cutback?.45:.72
+  const focus=blend(blend(aim,look,ease(u/.37)),goal,ease((u-pan)/(1-pan)))
+  return {cam,focus,camFov:mix(layoff?46:43,fov,cutback?t:ease((u-.5)/.5))+arc*7}
+}
+
+// The same No.10 who played the first leg makes a curved run around the
+// marking defender and reaches the same plant position as an ordinary shot.
+function serviceRun(s,time,u,end,yaw){
+  const {a,layoff,run,duration}=s.pass
+  const side=s.c.s,finishAngle=yaw-.22*side
+  const origin=layoff?contact(a,face(a,layoff),false,false):run
+  const first=face(origin,layoff||end)
+  const wind=clamp((time+.6)/.53)
+  const start=layoff?local(origin,first,-.51*(1-wind),0,1.17*(1-wind)):origin
+  const path=clamp((u-(layoff?.048:0))/(layoff?.952:1))
+  const pos=blend(start,end,mix(path,ease(path),.34))
+  pos.y=0
+  pos.x+=side*(layoff?.76:-.42)*sin(PI*path)**2
+  const heading=face(origin,end)
+  const facing=layoff?mix(first,heading,ease(u/.36)):heading
+  const angle=mix(facing,finishAngle,ease((u-.53)/.47))
+  const kick=layoff?clamp(.58+time/.42):0
+  const sprint=ease(u/.13)*ease((1-u)/.15)
+  const stride=layoff?max(.78*sin(PI*wind),sprint):max(.21*(1-u),.91*sprint)
+  const cycles=(duration-.17)*(layoff?2.14:1.83)
+  const phase=(1-.17/duration)*10.4-.7-(1-u)*cycles*2*PI
+  return {pos,angle,kick,stride,phase}
+}
 // A pitch-side insert while the corner is airborne. Stage the challenge in
 // the runner's frame so the two wings and both posts work identically.
 function cornerDuel(s,pp,p){
@@ -147,7 +192,10 @@ export function createView(mobile=false){
       cam.x+=s.direction*s.move*.26
       cam.y+=sin(s.age*7)*.036
     }
-    if(pass&&progress<1){
+    if(s.scenario&&progress<1){
+      const view=serviceCamera(s,p,progress,cam,focus,camFov)
+      cam=view.cam;focus=view.focus;camFov=view.camFov
+    }else if(pass&&progress<1){
       let q=1-ease(progress)
       let wing=pass.a,aim=point(0,0,7.5),ang=face(wing,aim)
       let startCam=local(point(wing.x,0,wing.z),ang,0,c.type===5?3.25:2.65,c.type===5?7.95:8.35)
@@ -352,6 +400,9 @@ export function createView(mobile=false){
       if(cut.actor===-1)p=blend(cut.p,point(pass.keeper(cut.u).x,1.26,pass.keeper(cut.u).z+.29),ease(f/.32))
       else if(cut.actor!=null)p=point(cut.p.x+c.s*5.2*f,max(.112,cut.p.y+4.7*f-4.9*f*f),cut.p.z+5.72*f)
       else p=point(cut.p.x-c.s*6.8*f,max(.112,cut.p.y-1.62*f-4.9*f*f),cut.p.z+f)
+    }else if(failure?.type==='Missed ball'&&s.scenario){
+      const lead=pass.at(.98),travel=lossTime/(.02*pass.duration)
+      p=point(a.x+(a.x-lead.x)*travel,max(.112,a.y-4.9*lossTime**2),a.z+(a.z-lead.z)*travel)
     }else if(failure?.type==='Missed ball')p=point(a.x-Math.sign(pass.a.x)*lossTime*9,max(.112,a.y-4.9*lossTime**2),a.z-.77*lossTime)
     else if(failure?.type==='Tackled')p=point(a.x+4.5*c.s*lossTime,.112+.22*abs(sin(lossTime*10))*Math.exp(-2*lossTime),a.z-.48*lossTime)
     let progress=air?clamp(passTime/(pass.duration-.17)):1
@@ -386,7 +437,8 @@ export function createView(mobile=false){
     let aimYaw=face(a,shot?shot.at(.01):point(s.aim.x+s.aim.bend*a.z*.2,0,0))
     const kickAngle=yaw+Math.atan2(sin(aimYaw-yaw),cos(aimYaw-yaw))*.72
     const reset=local(point(a.x,0,a.z),yaw,c.type===4?-.36:-1.065,0,c.type===4?.83:1.47)
-    const plant=contact(a,kickAngle,air,head)
+    const volley=air&&!head&&s.scenario?.finish!=='Shot'
+    const plant=contact(a,kickAngle,volley,head)
     const startRun=c.pass?pass.runner(pass.receiver,0):point(a.x,0,a.z+1.74)
     const runPos=air?blend(startRun,local(plant,yaw,-.35,0,.55),progress):reset
     let posePos=blend(runPos,plant,runT**1.32)
@@ -399,23 +451,27 @@ export function createView(mobile=false){
     let stride=air&&passTime>0?clamp((1-progress)*5)*.65:0
     if(c.type===4&&s.active&&!failure)stride=.7*(1-runT)
     if(c.pass&&incoming&&passTime<=0&&s.active)stride=.21
-    if(duel)players[shooter].at(duel.attack.pos,duel.attack.angle,duel.attack.pose)
+    const service=s.scenario&&incoming?serviceRun(s,passTime,progress,local(plant,yaw,-.35,0,.55),yaw):null
+    if(service)players[shooter].at(service.pos,service.angle,{
+      run:service.stride,phase:service.phase,kick:service.kick,ready:true})
+    else if(duel)players[shooter].at(duel.attack.pos,duel.attack.angle,duel.attack.pose)
     else players[shooter].at(posePos,mix(stance,kickAngle,ease(runT)),{
       run:max(stride,.83*motion,s.move*(1-runT)),phase:air?pp*10.4+runT*3-.7+s.age*1.21:runT*6.08-.48+s.cut*3.33+(c.type===4?s.age*6.1:0),
       ready:(air||c.type===4)&&!shot,lean:s.direction*s.move*.58,
-      kick,volley:air&&!head,header:head,jump:posePos.y/.23,celebrationTime:max(0,celebrationTime-.86)*.84,celebrate:made?reaction:0,despair:made?0:reaction})
+      kick,volley,header:head,jump:posePos.y/.23,celebrationTime:max(0,celebrationTime-.86)*.84,celebrate:made?reaction:0,despair:made?0:reaction})
     if(air){
-      let angle=face(pass.a,pass.b)
-      let pos=contact(pass.a,angle,false,false),behind=local(point(pass.a.x,0,pass.a.z),angle,c.type===5?-1.64*c.s:-1.04,0,c.type===5?1.01:1.48)
-      let run=clamp((passTime+.73)/.59)
-      players[passer].at(blend(behind,pos,run**1.3),angle+.25*(1-run),{kick:clamp(.58+passTime/.58),phase:run*6.1-.48,run:.83*sin(run*PI),celebrationTime,celebrate:made?reaction:0})
+      const sender=pass.layoff||pass.a,sendTime=passTime-(pass.returnTime||0)
+      let angle=face(sender,pass.b)
+      let pos=contact(sender,angle,false,false),behind=local(point(sender.x,0,sender.z),angle,c.type===5?-1.64*c.s:-1.04,0,c.type===5?1.01:1.48)
+      let run=clamp((sendTime+.73)/.59)
+      players[passer].at(blend(behind,pos,run**1.3),angle+.25*(1-run),{kick:clamp(.58+sendTime/.58),phase:run*6.1-.48,run:.83*sin(run*PI),celebrationTime,celebrate:made?reaction:0})
     }
     for(let i=1;i<3;i++){
       if(i===shooter||air&&i===passer)continue
       let p=c.runners[i-1]
       if(!p){players[i].at(null);continue}
       let advance=clamp(t+.3,0,1.6)
-      let pt=c.pass&&incoming?pass.runner(i-1,pp):point(p.x,0,p.z+1.74*(air?1-progress:0)-1.78*advance)
+      let pt=(c.pass||s.scenario)&&incoming?pass.runner(i-1,pp):point(p.x,0,p.z+1.74*(air?1-progress:0)-1.78*advance)
       players[i].at(pt,face(pt,origin),{phase:(advance+progress)*6.1+(incoming?s.age*3.17:0)+(duel?s.duel.age*2.8:0),run:duel?.34:min(.75,(advance>0||air&&progress<1&&passTime>0)?.68:incoming&&s.active?.34:0)*(1-reaction),celebrationTime:max(0,celebrationTime-i*.14),celebrate:made?reaction:0})
     }
     defense.forEach((actor,i)=>{

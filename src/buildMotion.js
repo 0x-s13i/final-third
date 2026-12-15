@@ -1,5 +1,6 @@
 // World space in metres. The player rig looks down its local negative Z axis.
 import {blend,clamp,ease,point} from './football.js'
+import {skillFrame} from './skillMotion.js'
 
 const {PI,sin,cos,atan2,hypot,max,min,round}=Math
 const tau=2*PI, radius=.112
@@ -90,10 +91,13 @@ export function buildFrame(b){
     let start=passer?plant:p
     const pressing=defender&&!cut&&distance(p,from)<2.5
     const delay=passer?strike:pressing?.18:0
-    const u=clamp((t-delay)/(m.duration-delay)),v=travel(u)
+    const burst=dribbler&&m.skillExit
     const d=distance(start,dest),speed=d/(m.duration-delay)
-    const run=clamp(min(u,1-u)/.14)*clamp(speed/4.5)
+    const u=clamp((t-delay)/(m.duration-delay))
+    const v=burst?u+clamp(5.4/speed-1,0,.85)*u*(1-u):travel(u)
+    const run=clamp(min(burst?1:u,1-u)/.14)*clamp(burst?1:speed/4.5)
     let heading=face(start,dest)
+    if(burst)yaw=heading
     if(passer){
       // The right instep meets the stationary ball at kick frame .58.
       const k=ease(t/strike)
@@ -135,7 +139,7 @@ export function buildFrame(b){
       const push=3.65*q*(1-q)**2
       ball=toe(pos,yaw,.44+.11*run+push)
       ball.y+=.055*max(0,sin(tau*q))
-      if(cut)ball=blend(ball,target,ease((u-.8)/.2))
+      if(cut&&!m.skillApproach)ball=blend(ball,target,ease((u-.8)/.2))
       roll=(d*v+push)/radius
     }else if(defender&&!cut){
       const runs=pressing&&r.kind==='pass'?b.attack:m.attack
@@ -143,7 +147,7 @@ export function buildFrame(b){
         cover(pos,p,dest,attack[j].p,b.attack[j],runs[j],u,pressing?.63:.79)
       }
       // A marker must go around the same shoulder of the dribbler and ball.
-      if(!pressing)cover(pos,p,dest,ball,carry?from:origin,carry?to:target,u,.74)
+      if(!pressing||m.skillExit)cover(pos,p,dest,ball,carry?from:origin,carry?to:target,u,.74)
     }
     return {p:pos,yaw,pose}
   }
@@ -157,5 +161,6 @@ export function buildFrame(b){
   }
   const attack=b.attack.map((p,i)=>actor(p,i,false))
   const defense=b.defense.map((p,i)=>actor(p,i,true))
-  return {attack,defense,ball,roll}
+  const frame={attack,defense,ball,roll}
+  return b.skill?skillFrame(b,frame):frame
 }

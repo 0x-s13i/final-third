@@ -219,6 +219,35 @@ async function run(page) {
   assert.deepEqual(errors, [])
   console.log('PASS — stick delivery, corner duel rhythm, volley and return to season on a small phone')
 
+  // Keep the first finger held into the second window. A second physical
+  // tap is needed, and neither tap should start charging the breakaway.
+  await tap('#pauseTouch')
+  await menu('Digit8')
+  await waitFor('#buildRoutes button.selected.closed[data-kind="dribble"]')
+  assert.equal(await text('#actLabel'), 'skill')
+  await tap('#action')
+  await waitFor('#duelTrack.good')
+  assert.equal(await text('#duelName'), '1v1')
+  assert.equal(await text('#actLabel'), 'tap')
+  assert.equal(await text('#duelStatus'), '1 / 2')
+  assert.equal(await visible('#buildPanel'), false)
+  const firstBeat = await start('#action')
+  await waitFor('#duelTrack.good')
+  assert.equal(await text('#duelStatus'), '2 / 2')
+  assert.equal(await text('#duelTitle'), 'push past')
+  await firstBeat.end()
+  await tap('#action')
+  await waitFor('#meter')
+  assert.equal(await text('#type'), 'breakaway')
+  assert.equal(await text('#powerNum'), '0%')
+  await tap('#cutR')
+  await hold(15)
+  await waitFor('#result')
+  await tap('#cupExit')
+  assert.equal(await text('#chance'), 'chance 02 / 05')
+  assert.equal(await text('#home'), '1')
+  console.log('PASS — touch skill needs two independent taps and leads to a playable breakaway')
+
   // Carry along the same touchline, deliberately hit a slightly short
   // cross, then fight for a header using only the two thumb controls.
   await tap('#pauseTouch')
@@ -272,7 +301,7 @@ async function run(page) {
   assert.equal(await text('#chance'), 'chance 02 / 05')
 
   // Accept weak efforts for a 1–1 finish and exercise every chance type.
-  for (const chance of ['volley', 'penalty', 'cross', 'breakaway']) {
+  for (const chance of ['cutback', 'penalty', 'cross', 'breakaway']) {
     if (chance === 'cross' || chance === 'breakaway') {
       await followBuild(page, waitFor, chance, {
         select: async (slot, route) => {
@@ -319,6 +348,27 @@ async function run(page) {
   await target('#stick')
   await target('#action')
   console.log('PASS — full match, touch and stick build-ups, breakaway cuts, report, Cup switch and saved season on landscape reload')
+
+  // The expanded practice menu must keep the last row within thumb reach
+  // with browser toolbars taking up a large part of the screen.
+  const season = (await save()).season
+  for (const [key, name, action] of [
+    ['Digit9', 'cutback', 'shoot'],
+    ['Digit0', 'one-two', 'shoot'],
+    ['KeyL', 'lofted pass', 'volley']
+  ]) {
+    await tap('#pauseTouch')
+    await menu(key)
+    await waitFor('#meter')
+    assert.equal(await text('#type'), name)
+    assert.equal(await text('#actLabel'), action)
+    await hold(13)
+    await waitFor('#result')
+    await tap('#cupExit')
+    assert.deepEqual((await save()).season, season)
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS — cutback, one-two and lofted pass from the touch menu on a short landscape screen')
 }
 
 ;(async () => {

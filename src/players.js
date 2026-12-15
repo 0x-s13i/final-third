@@ -770,7 +770,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     const spin=-s*(.5+.64*mix(overhead,.6,land))
     hand.rotation.set(mix(hand.rotation.x,-.065,weight),mix(hand.rotation.y,spin,weight),mix(hand.rotation.z,-s*.065,weight))
   }
-  function pose({time=0,run=0,phase=0,kick=0,volley=false,header=false,jump=0,dive=0,wall=false,ready=false,celebrate=0,celebrationTime=celebrate*1.1,despair=0,lean=0,landing=0,saveHeight=1,saveTarget=null,saveReach=0,catchBall=0,reachUp=0,duel=null,shuffle=null}={}){
+  function pose({time=0,run=0,phase=0,kick=0,volley=false,header=false,jump=0,dive=0,wall=false,ready=false,celebrate=0,celebrationTime=celebrate*1.1,despair=0,lean=0,landing=0,saveHeight=1,saveTarget=null,saveReach=0,catchBall=0,reachUp=0,duel=null,shuffle=null,skill=null}={}){
     kick=clamp(kick);run=clamp(run);jump=clamp(jump)
     const K=smooth(kick/.13)*smooth((1-kick)/.081),extension=clamp(abs(dive)),sign=dive>0?1:-1
     const land=clamp(landing)*smooth((extension-.15)/.31),D=mix(extension,1,land)
@@ -826,6 +826,16 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
       chestZ=mix(chestZ,-side*(.113+.096*pressure+.245*roll),brace)
       lookY=mix(lookY,watch+.07*side*sin(step*.53),1-.45*duel.release)
       lookX=mix(lookX,rise+.022*sin(step*.72),1-.45*duel.release)
+    }
+    if(skill){
+      const {drop,weight,lean:tilt}=skill
+      // Load the supporting leg, then drop the shoulder on the fake.
+      height=mix(height,.879-.064*drop,weight)
+      chestX=mix(chestX,-.22-.15*drop,weight)
+      chestZ=mix(chestZ,-.34*tilt,weight)
+      chestY=mix(chestY,.162*tilt,weight)
+      lookX=mix(lookX,-.18-.096*drop,weight)
+      lookY=mix(lookY,-.215*tilt,weight)
     }
     if(catchBall){
       height=mix(height,.925,catchBall)
@@ -902,6 +912,14 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
           toe=mix(toe,.095,K)
         }
       }
+      if(skill){
+        const {feet,weight}=skill,aim=feet[s===skill.side?0:1]
+        lateral=mix(lateral,aim.x-hips.position.x-s*.098,weight)
+        forward=mix(forward,aim.f,weight)
+        ankle=mix(ankle,aim.y,weight)
+        pitch=mix(pitch,.12*(aim.y-.096),weight)
+        toe=mix(toe,-s*.095,weight)
+      }
       plant(leg,lateral,forward,height-ankle,pitch,toe)
       if(D>0){
         const trailing=s===sign
@@ -950,6 +968,13 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
         ay=mix(ay,s*(left?-.21:.14),K)
         bend=mix(bend,open,K)
         across=mix(across,-.067,K)
+      }
+      if(skill){
+        const {drop,weight,lean:tilt}=skill
+        ax=mix(ax,-.146-s*.49*tilt,weight)
+        az=mix(az,.36+.26*drop-s*.117*tilt,weight)
+        ay=mix(ay,s*.19,weight)
+        bend=mix(bend,.72+s*.18*tilt,weight)
       }
       if(duel){
         // The runner gets a forearm in front. The marker's adjacent arm

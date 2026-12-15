@@ -46,6 +46,8 @@ This fictional run-in begins after 34 games. United have 30 points. Reach **37**
 | 37 | Tottenham | Tottenham Hotspur Stadium | 0–2 |
 | 38 | Newcastle | Old Trafford | 0–2 |
 
+Each fixture has its own attacking moment. Meet a low **cutback** against Everton, play a **one-two** against Wolves, chase a **lofted pass** against Tottenham and face the last defender **1v1** against Newcastle. You can also try the moves from the practice menu.
+
 United’s score always appears on the left. Press **B** for the bottom five, results and remaining fixtures. The clock pauses while you read. Press **B** again to resume. Watch the line beneath the score for what a goal would mean.
 
 The league table updates at full time. Other clubs follow a scripted run of results, with goal difference deciding ties on points. The campaign ends when United secure safety or can no longer reach 37. Press **Enter** at the final report to start another season.
@@ -56,11 +58,21 @@ Press **K** to switch between the United season and Riverton’s Cup run. Each c
 
 Choose **Build-up** on the opening screen, press **7**, or tap **Pause → Build-up** on your phone. You can try six setups without spending a match chance. Seven of the 20 league attacks now start in midfield, beginning with the fourth chance against Everton. The Cup keeps its short chances.
 
-1. **Read the runners.** In each of two or three phases, choose a lane with **← ↑ →**. On a phone, point the stick or tap a lane. White lanes are open and lime shows your selected open lane. An orange × means a defender can win the ball there.
+1. **Read the runners.** In each of two or three phases, choose a lane with **← ↑ →**. On a phone, point the stick or tap a lane. White lanes are open and lime shows your selected open lane. An orange × means a pass will be intercepted. A blue lightning bolt on a dribble means you can take on the marker.
 2. **Tap to play.** Tap **Space** or **Enter** on the keyboard, or **Pass** or **Dribble** on the phone. You can wait for a marker to move, but the pressing defender takes the ball if the clock expires. Quick moves through clear gaps earn up to 0.8 seconds of extra shooting time.
 3. **Choose the finish.** Send the striker through the middle for a breakaway, choose **Set up volley** for a teammate’s early delivery, or **Down the line** on either wing to take the cross yourself. Hold and release in green as usual when the power meter appears.
 
 Try passing right from halfway, dribbling down the wing and slipping a through ball inside to the No. 10. A retry starts the whole move again. In practice, **N** changes the starting setup and **P** returns to the match.
+
+## Beat a defender 1v1
+
+Press **8** or choose **Pause → 1v1** on a phone. The defender tracks your central run. You can also take on a defender during Build-up whenever your dribble lane turns blue.
+
+1. Choose the blue **1v1 · Skill** lane. Tap Space or Enter, click the lane card, or tap **Skill** on your phone. The camera follows you into the challenge.
+2. **Sell the fake.** Wait for the white line to enter green and tap once. You’ll see a step-over or a body feint. The defender shifts their weight.
+3. **Push past.** Release the button and tap again in the second green window. A body feint has a different rhythm from a step-over.
+
+Win both beats and you keep the ball on the same route, with extra time to finish. You can beat several defenders in one attack. Tapping early or late costs the chance. An open dribble skips the challenge, and waiting until the decision clock runs out gives the pressing defender the ball.
 
 ## Your first free kick
 
@@ -97,7 +109,7 @@ The power meter fills once. Tapping Space can leave a shot short. Holding too lo
 | A D or ← → after release | Press again to bend a shot, cross or corner while the curl meter is visible |
 | Space or Enter | Hold to charge, release to strike. Press after a result to continue |
 | A / D | Cut left or right on a breakaway |
-| Space or Enter in a cross or corner duel | Tap once in each green zone, then charge the finish |
+| Space or Enter in a 1v1, cross or corner duel | Tap once in each green zone, then charge the finish |
 | B | Pause to view the league table and fixtures or return to the match |
 | K | Switch between The Great Escape and the Cup |
 | P | Return directly to your match from practice or the tutorial |
@@ -127,7 +139,7 @@ Changes while aiming or setting up a delivery take effect immediately. Your rema
 
 ## Practice and timing
 
-Press a number to jump into practice. Each type has six setups, with changes to the angle, side or defending positions. **R** retries the same setup. **N** changes it. Press **P** or **Esc → Return to season** or **Return to cup** to resume the match.
+Use a shortcut below or choose a drill in the match menu. Each type has six setups, with changes to the angle, side or defending positions. **R** retries the same setup. **N** changes it. Press **P** or **Esc → Return to season** or **Return to cup** to resume the match.
 
 | Key | Chance | Pro clock in practice | Tactic |
 | --- | --- | --- | --- |
@@ -138,6 +150,10 @@ Press a number to jump into practice. Each type has six setups, with changes to 
 | 5 | Breakaway | 5.5 s | Cut across a chasing defender and shoot before the keeper closes the angle. |
 | 6 | Corner | 6.7 s to deliver | Find an open runner or take on a marker when **Marked · Duel** appears. |
 | 7 | Build-up | 7.0 s first decision, then 6.3 s | Find space with a pass or dribble, then choose how to finish. |
+| 8 | 1v1 | 7.0 s to decide | Choose the blue lane, then tap in both green windows to break through on goal. |
+| 9 | Cutback | 3.9 s | Meet the low ball from the byline and shoot back across the keeper. |
+| 0 | One-two | 3.7 s | Follow the return pass and hit it first time as you break into the box. |
+| L | Lofted pass | 3.5 s | Volley the dropping ball before the keeper closes you down. |
 
 The free kick and penalty clocks start when you first aim or charge. Breakaways, crosses and corners start immediately. Release before the clock runs out. Waiting until the last moment costs pace and accuracy.
 
@@ -184,6 +200,8 @@ The browser tests use Puppeteer Core and an installed Chromium browser. Set CHRO
 CHROME_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:cup
 ```
 
+Run **npm run test:skill** with the same CHROME_PATH to test both feints, mistimed touches, repeat keys, pause and resuming a league attack. The unit tests check continuity at the two close-up camera cuts and test the three incoming passes over 162 combinations of angle, round and level.
+
 Run **npm run test:controls** with the same CHROME_PATH to test WASD and arrow aliases, mouse aim in both cameras, mixed controls, losing focus during a charge and winning a cross duel. The cross tests in **npm test** cover 648 combinations of level, wing, round, runner, finish and timing.
 
 Run **npm run test:buildup** with the same CHROME_PATH to score from all three routes, lose possession, retry a league attack and test pauses, replays and reloads. The unit tests exercise 756 combinations of lanes, setups and difficulty levels.
@@ -215,6 +233,9 @@ The game needs no API keys or backend. To build for a different site, set `SITE_
 | src/campaign.js | Standings, matchday reports and the live goal requirement |
 | src/football.js | Cup schedule, field positions, shot paths, saves, blocks and rebounds |
 | src/play.js | Difficulty, clocks, release timing, runner movement, interceptions and defensive pressure |
+| src/scenarios.js | Cutback, one-two and lofted pass runs, pressure and trajectories |
+| src/beats.js | Timing windows shared by dribbles and aerial duels |
+| src/skillMotion.js | Step-overs, shoulder drops, tackles and the run after a successful move |
 | src/buildup.js | Passing lanes, pressure, turnovers and the transition to a finish |
 | src/buildMotion.js | Running, footwork, ball flight, dribbles and interceptions |
 | src/attackView.js | Midfield tracking cameras, passing guides and player highlights |

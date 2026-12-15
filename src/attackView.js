@@ -4,7 +4,8 @@ import {buildFrame} from './buildMotion.js'
 
 const {max,min,hypot,sin,cos,atan,atan2,PI}=Math
 const lime='#d1ff47', orange='#ff996a', dark='#08162b'
-const shade=(route,selected)=>!route.open?orange:selected?lime:'#ffffff'
+const cyan='#85e5ff'
+const shade=(route,selected)=>route.open?(selected?lime:'#ffffff'):route.kind==='dribble'?cyan:orange
 
 // Keep the carrier in the near third, with the runners beyond him. Fit
 // *all* three destinations before the player picks one. Reading different
@@ -60,6 +61,24 @@ function composition(b,side,aspect){
   return start
 }
 
+// The close-up looks across the lane from the side of the escape.
+// Keep the ball and both sets of studs above the two-tap control.
+function duelCamera(b,frame,aspect,mobile){
+  const {actor,yaw,side,age,drive,recovery}=frame.skill
+  const a=frame.attack[b.carrier].p,d=frame.defense[actor].p
+  const centre={
+    x:mix(a.x,d.x,.41-drive*.13),z:mix(a.z,d.z,.41-drive*.13)
+  }
+  centre.x=mix(centre.x,frame.ball.x,.28*recovery)
+  centre.z=mix(centre.z,frame.ball.z,.28*recovery)
+  const angle=yaw-side*(1.89-.21*ease(age/2.6)-.24*drive)
+  const rise=1.22-.13*ease(age/2.6)+.12*drive
+  const back=(mobile?6.04:5.48)-.24*ease(age/2.4)+.55*drive+.33*recovery
+  const target=mobile?.36:.54
+  return {x:centre.x+sin(angle)*back,y:rise,z:centre.z+cos(angle)*back,
+    yaw:angle,tilt:atan((rise-target)/back),fov:35*max(1,1.12/aspect)}
+}
+
 // Ground markers participate in the scene depth test. Legs and the ball
 // pass over the ring instead of disappearing behind an overlay.
 function rings(scene){
@@ -112,9 +131,15 @@ function guide(g,start,head,end,r,color,active,blocked){
     g.globalAlpha=1
     g.beginPath();g.arc(0,0,r*.6,0,2*PI)
     g.fillStyle=dark;g.fill()
-    const s=r*.23
-    g.beginPath();g.moveTo(-s,-s);g.lineTo(s,s);g.moveTo(-s,s);g.lineTo(s,-s)
-    g.lineWidth=r*.15;g.strokeStyle=color;g.stroke()
+    if(color===cyan){
+      g.scale(r,r);g.fillStyle=color
+      g.beginPath();g.moveTo(.24,-.46);g.lineTo(-.32,.04);g.lineTo(-.06,.04)
+      g.lineTo(-.2,.46);g.lineTo(.32,-.09);g.lineTo(.08,-.09);g.fill()
+    }else{
+      const s=r*.23
+      g.beginPath();g.moveTo(-s,-s);g.lineTo(s,s);g.moveTo(-s,s);g.lineTo(s,-s)
+      g.lineWidth=r*.15;g.strokeStyle=color;g.stroke()
+    }
   }
   g.restore()
 }
@@ -145,33 +170,38 @@ export function createAttackView({camera,scene,compose,screen,g,squad,defense,ke
     previous=null
     for(const ring of indicators)ring(null)
   }
-  function lineup(actors,poses){
+  function lineup(actors,poses,lead,foreground){
     actors.forEach((actor,i)=>{
       const player=poses[i]
-      if(player)actor.at(player.p,player.yaw,player.pose)
+      // Omit incidental players between the sideline lens and the duel.
+      const blocked=player&&foreground&&i!==lead&&hypot(player.p.x-foreground.x,player.p.z-foreground.z)<6.25
+      if(player&&!blocked)actor.at(player.p,player.yaw,player.pose)
       else actor.at(null)
     })
   }
   function draw(s,dt,w,h){
     const b=s.build,frame=buildFrame(b),m=b.move,p=frame.ball
     const deciding=b.mode==='choose'
-    const next=composition(b,s.cam,w/h)
+    const next=frame.skill?duelCamera(b,frame,w/h,mobile):composition(b,s.cam,w/h)
     if(previous!==b||next.fov!==tracking.fov){
       tracking=next
       previous=b
       camera.clearViewOffset()
       net(null,0,0)
     }
-    const follow=1-Math.exp(-dt*11)
-    for(const key of ['x','y','z','yaw'])tracking[key]=mix(tracking[key],next[key],follow)
+    if(frame.skill)tracking=next
+    else{
+      const follow=1-Math.exp(-dt*11)
+      for(const key of ['x','y','z','yaw'])tracking[key]=mix(tracking[key],next[key],follow)
+    }
     const {x,y,z,yaw,tilt,fov}=tracking
     camera.position.set(x,y,z)
     camera.rotation.set(-tilt,yaw,0,'YXZ')
     camera.fov=fov
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    lineup(squad,frame.attack)
-    lineup(defense,frame.defense)
+    lineup(squad,frame.attack,b.carrier,frame.skill?.foreground)
+    lineup(defense,frame.defense,frame.skill?.actor,frame.skill?.foreground)
     const keeperPos=point(clamp(p.x*.12,-1.45,1.45),0,1.2+clamp((p.z-12)/17)*1.98)
     keeper.at(keeperPos,atan2(keeperPos.x-p.x,keeperPos.z-p.z),{ready:true,lean:.12*sin(b.elapsed*2)})
     ball.position.copy(p)
@@ -189,7 +219,7 @@ export function createAttackView({camera,scene,compose,screen,g,squad,defense,ke
       const active=i===b.selected
       indicators[i+1](deciding&&route.p,active?2.46:1.86,shade(route,active),active?.96:.7)
     })
-    compose(scene,hypot(x-p.x,y,z-p.z)+16)
+    compose(scene,hypot(x-p.x,y,z-p.z)+(frame.skill?.68:16))
     g.clearRect(0,0,w,h)
     const radius=clamp(h*.020,11,27)
     if(!deciding){

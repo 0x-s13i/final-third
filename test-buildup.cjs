@@ -123,11 +123,11 @@ async function run(page, {errors, advance, visible, shoot, tap, text, score, isV
   assert.deepEqual((await read()).season, before.season)
   console.log('PASS — phase survives pauses, training and competition switches. Reload restarts the same chance')
 
-  const blocked = phase(1) + ' #buildRoutes button.closed'
+  const blocked = phase(1) + ' #buildRoutes button.closed:not([data-kind="dribble"])'
   await visible(blocked)
   await select(page, blocked)
   await tap('Enter')
-  assert.match(await text('#outcome'), /intercepted|tackled/)
+  assert.equal(await text('#outcome'), 'intercepted')
   const lost = await read()
   assert.equal(lost.shots, before.shots)
   assert.deepEqual(lost.season, {...before.season, pending: 0})

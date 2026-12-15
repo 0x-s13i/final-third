@@ -1,3 +1,4 @@
+import {activeDuel} from './beats.js'
 // The controls and menu use the same game commands as the keyboard.
 export const mobile=matchMedia('(pointer: coarse)').matches||
   (navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches)
@@ -9,7 +10,7 @@ const show=(id,on)=>$(id).hidden=!on
 export function button(code,label){
   return '<button type="button" data-code="'+code+'">'+label+'</button>'
 }
-export function phoneMenu({survival,practice,sessionLevel,types,sound,cam}){
+export function phoneMenu({survival,practice,sessionLevel,types,drillCodes,sound,cam}){
   const resume=button('Escape',practice?'Resume practice':'Resume match')
   const back=practice?button('KeyP',survival?'Play season':'Play cup'):survival?button('KeyB','League table'):''
   const display=document.fullscreenEnabled?button('KeyF',document.fullscreenElement?'Exit full screen':'Full screen'):''
@@ -19,10 +20,8 @@ export function phoneMenu({survival,practice,sessionLevel,types,sound,cam}){
     button('KeyX','Level &nbsp; <em>'+sessionLevel+' ›</em>')+
     button('KeyC',cam?'Pitch camera':'TV camera')+
     button('KeyM',sound)+display+'</div></div>'+
-    '<div><div class="caption">Practice</div><div class="phoneGrid">'+
-    types.map((name,i)=>button('Digit'+(i+1),name)).join('')+'</div></div></div>'+
-    '<div class="row phoneTips"><span>Move the stick to aim. Hold Shoot and release in green.<br>Move the stick again to curl left or right.</span>'+
-    button('Digit7','Build-up')+button('KeyT','Tutorial')+'</div>'
+    '<div><div class="caption">Practice</div><div class="phoneGrid practiceGrid">'+
+    types.map((name,i)=>button(drillCodes[i],name)).join('')+button('KeyT','Tutorial')+'</div></div></div>'
 }
 export function installPhone(press,rotate){
   document.documentElement.classList.add('touch')
@@ -52,12 +51,13 @@ export function installPhone(press,rotate){
 export function phoneHud(s,{welcome,practice,retry,lessonReturn}){
   const {stage,lesson,pass,replay,c}=s
   const result=stage==='result',setup=stage==='setup',aim=stage==='aim'
-  const duel=stage==='duel',spin=s.spin?.open&&!replay
+  const duel=activeDuel(s)
+  const spin=s.spin?.open&&!replay
   const incoming=stage==='serve'&&!pass.cut&&!pass.duelEligible
   const canFinish=incoming||aim
   const cut=aim&&c.type===4
   const route=stage==='build'&&s.build.mode==='choose'
-  const ready=route||result||replay||duel&&s.duel.status==='playing'||setup||canFinish
+  const ready=route||result||replay||duel?.status==='playing'||setup||canFinish
   const hud=$('hud')
   hud.classList.toggle('intro',welcome)
   hud.classList.toggle('guided',!!lesson)
@@ -79,7 +79,7 @@ export function phoneHud(s,{welcome,practice,retry,lessonReturn}){
   if(!duel)$('action').classList.remove('beat')
   if(!aim&&!setup)$('action').classList.remove('sweet')
   const back=lessonReturn?.fromMenu?'Menu':lessonReturn?.practice>=0?'Practice':''
-  const label=result?(lesson?(back?'Back':'Play'):'Next'):replay?'End':duel?'Tap':setup?'Cross':pass?.loft?'Head':pass?'Volley':'Shoot'
+  const label=result?(lesson?(back?'Back':'Play'):'Next'):replay?'End':duel?'Tap':setup?'Cross':s.scenario?(s.scenario.finish==='Shot'?'Shoot':'Volley'):pass?.loft?'Head':pass?'Volley':'Shoot'
   const cue=result?(lesson?back||'Continue':practice?'Setup':'Continue'):replay?'Replay':duel?'In green':s.storedCharge!=null?'Resume':'Hold'
   text('actLabel',label)
   text('actCue',cue)

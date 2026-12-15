@@ -1,6 +1,8 @@
 // All build-up positions are in the same field metres as the finishes.
 // A winger who keeps the ball down the line also delivers the cross.
 // An early ball for a volley only comes from a different player.
+import {newBeats,advanceBeats} from './beats.js'
+import {skillExit} from './skillMotion.js'
 import {point,blend,clamp,ease,makeChance} from './football.js'
 
 const {min,max,hypot,cos,PI}=Math
@@ -25,6 +27,17 @@ export function newBuild(seed=0,variant=0,level='Pro'){
   return b
 }
 
+// Isolate the last defender for practice. The marker stays with No. 10,
+// leaving a bail-out pass on either side if the player prefers to go wide.
+export function newOneOnOne(seed=0,level='Pro'){
+  const side=seed%2?-1:1,k=Math.floor(seed/2)%3
+  const x=side*[0,5,-4][k],z=[26,28,30][k]
+  const b={seed,side,depths:[z],style:0,level,variant:0,count:1,phase:0,elapsed:0,room:0,
+    title:'1v1',isolation:true}
+  startPhase(b,[spot(x,z),spot(-side*12,z-4),spot(side*12,z-5)],0,null)
+  return b
+}
+
 function startPhase(b,base,carrier,previous){
   b.base=base
   b.carrier=carrier
@@ -35,6 +48,7 @@ function startPhase(b,base,carrier,previous){
   b.velocity=null
   b.mode='choose'
   b.move=null
+  b.skill=null
   b.slots=[0,1,2,3,4]
   b.total=seconds[b.level]+(b.phase===0?.65:0)
   b.press=(b.seed*2+b.variant+b.phase+carrier*2)%3
@@ -88,8 +102,9 @@ function updatePositions(b){
     // clear of the supporting runner who's already moving into space.
     const stepUp=r.kind==='pass'&&b.phase===0||r.finish===4
     const line=blend(from,r.p,carry?.63:stepUp?.5:.71)
-    const swing=(b.style===2?-1:1)*b.beat+(i-b.press)/3
-    const gap=.32+2.1*(1-cos(2*PI*swing))
+    const swing=b.isolation?b.beat+i*.25:
+      (b.style===2?-1:1)*b.beat+(i-b.press)/3
+    const gap=b.isolation&&carry ? .67+.26*cos(2*PI*swing) : .32+2.1*(1-cos(2*PI*swing))
     const sign=i===0?-1:i===2?1:b.side
     const reach=(carry?1.48:1.16)+min(.6,d*.022)+(level==='Normal'?-.24:level==='Elite'?.24:0)
     const marker=spot(line.x+sign*gap*(from.z-r.p.z)/d,line.z+sign*gap*(r.p.x-from.x)/d)
@@ -157,11 +172,16 @@ function teammates(b,route,chance){
 
 export function playRoute(b,timeout=false){
   if(b.mode!=='choose')return
+  planMove(b,timeout,null)
+}
+
+function planMove(b,timeout,exit){
   const from=b.attack[b.carrier]
   const route=timeout?{kind:'dribble',name:'Tackled',to:b.carrier,p:from,contact:spot(from.x+b.side*.79,from.z-.2),blocker:b.slots[3],open:false}:b.routes[b.selected]
-  const intercept=route.open?null:{actor:route.blocker,p:route.contact}
+  const intercept=route.open||exit?null:{actor:route.blocker,p:route.contact}
   const target=intercept?.p||route.p
   const dribble=route.kind==='dribble'
+  const skillApproach=!!intercept&&dribble&&!timeout
   const length=distance(from,target)
   let duration=dribble?.12+length/6.45:.24+length/(length>23?17:14.5)
   let attack,defense,next=null
@@ -171,13 +191,13 @@ export function playRoute(b,timeout=false){
     attack=b.attack.map((p,i)=>behind(p,-fraction*3))
     defense=b.defense.map(p=>behind(p,-fraction))
     defense[intercept.actor]=target
-    if(dribble)attack[b.carrier]=blend(from,target,clamp(1-1.04/length))
+    if(dribble)attack[b.carrier]=blend(from,target,clamp(1-(skillApproach?1.65:1.04)/length))
     b.lost=dribble?'Tackled':'Intercepted'
     b.tip=timeout?'Move the ball before the press arrives':'Choose an open lane or wait for the marker to move'
   }else{
     // Quick, well-separated exchanges leave the last defender less
     // time to recover. Carry the earned space into the finishing clock.
-    b.room+=route.quality*(1-b.age/b.total)
+    b.room+=exit?.reward??(route.quality*(1-b.age/b.total))
     const chance=route.finish==null?null:makeChance(route.finish,route.finishSeed)
     attack=teammates(b,route,chance)
     if(route.finish==null){
@@ -199,13 +219,37 @@ export function playRoute(b,timeout=false){
     for(let i=0;i<3;i++)duration=max(duration,distance(b.attack[i],attack[i])/8.8+(i===b.carrier&&!dribble?.23:0))
     for(let i=0;i<5;i++)duration=max(duration,distance(b.defense[i],defense[i])/9.5)
   }
-  b.move={route,t:0,duration,attack,defense,intercept,next}
+  b.move={route,t:0,duration,attack,defense,intercept,next,skillApproach,skillExit:exit}
   b.mode='move'
+}
+
+function resolveSkill(b,dt){
+  const d=b.skill
+  advanceBeats(d,dt)
+  if(d.elapsed<.72)return
+  if(d.status==='lost'){
+    b.tip=d.early?'Too early · Tap once in each green zone':'Too late · Tap as the marker enters green'
+    b.mode='dead'
+    return 'lost'
+  }
+  // Continue the original run from the last frame of the trick. No new
+  // lane roll, charge, or second challenge for the defender just beaten.
+  const {attack,defense}=skillExit(b)
+  b.attack=attack
+  b.defense=defense
+  b.velocity=null
+  b.skill=null
+  delete b.lost
+  delete b.tip
+  const {side,actor,kind}=d
+  planMove(b,false,{side,actor,kind,reward:.75})
+  return 'burst'
 }
 
 export function advanceBuild(b,dt){
   if(b.mode==='dead'||b.mode==='done')return
   b.elapsed+=dt
+  if(b.mode==='skill')return resolveSkill(b,dt)
   if(b.mode==='choose'){
     const prior=b.defense
     b.age=min(b.total,b.age+dt)
@@ -218,6 +262,14 @@ export function advanceBuild(b,dt){
   const m=b.move
   m.t=min(m.duration,m.t+dt)
   if(m.t<m.duration)return
+  if(m.skillApproach){
+    const parity=(b.seed+b.variant+b.phase)%2
+    const kind=parity?'Body feint':'Step-over'
+    const side=b.selected===1?b.side:b.selected===2?1:-1
+    b.skill={...newBeats(b.level,kind),side,actor:m.intercept.actor}
+    b.mode='skill'
+    return 'skill'
+  }
   if(m.intercept){b.mode='dead';return 'lost'}
   if(!m.next){b.mode='done';return 'finish'}
   const elapsed=b.elapsed

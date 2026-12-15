@@ -48,7 +48,7 @@ export function createPlay(type,variation,round=0,level='Pro',habit=0,finishTime
 function clockDuration(s){
   let {c}=s,air=s.stage==='aim'&&c.wing
   const scale=c.elite?.79:c.level==='Pro'?1.24:1.5
-  return (air?(s.loft?2.78:3.02):[7.8,3.02,5.4,5.1,4.45,5.4][c.type])*scale*(1-.05*c.round)+(s.stage==='aim'?c.finishTime:0)
+  return (air?(s.scenario?.clock??(s.loft?2.78:3.02)):[7.8,3.02,5.4,5.1,4.45,5.4][c.type])*scale*(1-.05*c.round)+(s.stage==='aim'?c.finishTime:0)
 }
 export function resetClock(s){
   s.age=0
@@ -61,7 +61,7 @@ export function timing(s){
   const {c,stage,loft,receiver}=s
   const serve=stage==='setup'
   let center=serve?(c.type===5?.665:.52)+receiver*.13+(loft?.046:0):
-    c.wing?(loft?.55:.66):c.type===2?.735:c.type===4?.67-.10*c.pressure:.74+.012*(s.a.z-21.4)
+    c.wing?(s.scenario?.power??(loft?.55:.66)):c.type===2?.735:c.type===4?.67-.10*c.pressure:.74+.012*(s.a.z-21.4)
   let radius=(serve?.093:c.wing?.092:.088)*(c.elite?.65:1)*(1-.07*c.round)*(1-max(0,c.pressure-.6)*.42)
   // Leave room beyond green for a genuine overhit, even on a long corner.
   if(c.assist){

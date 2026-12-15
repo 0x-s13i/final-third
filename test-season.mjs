@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {matchStakes} from './src/campaign.js'
 import {types} from './src/football.js'
+import {scenarioNames} from './src/scenarios.js'
 import {START,TARGET,fixtures,newSeason,finishMatch,table,seasonStatus} from './src/season.js'
 
 function play(...goals){
@@ -16,14 +17,17 @@ test('United start bottom with seven points to find in four matches',()=>{
   ])
   assert.equal(season.retries,1)
   assert.deepEqual(fixtures.map(f=>[f.code,f.away]),[['EVE',1],['WOL',1],['TOT',2],['NEW',2]])
+  const names=[...types,'Build-up','1v1',...scenarioNames]
   for(const f of fixtures){
     assert.equal(new Set(f.types).size,5)
     assert.equal(f.types.length,5)
-    assert.ok(f.types.every(type=>types[type]))
+    assert.ok(f.types.every(type=>names[type]))
     assert.equal(f.minutes.length,5)
     assert.ok(f.minutes.every((m,i)=>m>(f.minutes[i-1]||45)&&m<=90))
   }
-  assert.equal(new Set(fixtures.flatMap(f=>f.types)).size,types.length)
+  const played=fixtures.flatMap(f=>f.types.map(i=>names[i]))
+  assert.deepEqual(new Set(played),new Set([...types,'1v1',...scenarioNames]))
+  assert.equal(played.filter(kind=>['Cross','Breakaway'].includes(kind)).length,7)
 })
 
 test('five chances settle the score, reset the retry and never carry a pending shot',()=>{

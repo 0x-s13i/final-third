@@ -1,5 +1,7 @@
+import {activeDuel} from './beats.js'
 import {bindDesktop,strikeKey} from './desktop.js'
-import {newBuild,playRoute,advanceBuild} from './buildup.js'
+import {scenarioNames,createScenario} from './scenarios.js'
+import {newBuild,newOneOnOne,playRoute,advanceBuild} from './buildup.js'
 import {bindTouch} from './touch.js'
 import {mobile,portrait,phoneMenu,installPhone,phoneHud,button} from './mobile.js'
 import {fixtures,newSeason,finishMatch,seasonStatus,TARGET} from './season.js'
@@ -33,9 +35,12 @@ let touch,desktop
 let letters=false,mouse=false
 const held=new Map()
 const arrow=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown']
-const drills=[...types,'Build-up']
-const buildDrill=drills.length-1,levelRow=drills.length+2,competitionRow=levelRow+1
-const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','KeyK','KeyB','Escape',...drills.map((_,i)=>'Digit'+(i+1))]
+const drills=[...types,'Build-up','1v1',...scenarioNames]
+const drillKeys=['1','2','3','4','5','6','7','8','9','0','L']
+const drillCodes=drillKeys.map(key=>(key==='L'?'Key':'Digit')+key)
+const buildDrill=types.length,skillDrill=buildDrill+1,firstScenario=skillDrill+1
+const tutorialRow=drills.length+2,levelRow=tutorialRow+1,competitionRow=levelRow+1
+const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','KeyK','KeyB','Escape',...drillCodes]
 const canRetry=()=>isPractice()||match.retries>0
 const pad=n=>String(n).padStart(2,'0')
 const isPractice=()=>practice>=0
@@ -78,10 +83,12 @@ function message(t){
 function setup(type=typeNow(),variation=isPractice()?seed:survival?match.round:(match.round+career.cups*2+(match.index===5?1:0))%6,finish=null){
   desktop?.reset()
   held.clear()
-  const build=!finish&&(isPractice()?type===buildDrill:survival&&(type===3||type===4))
-  s=createPlay(build?4:type,variation,isPractice()?0:min(2,match.round),sessionLevel,career.habit,finish?.extra)
+  const build=!finish&&(type===skillDrill||type===buildDrill||(!isPractice()&&survival&&(type===3||type===4)))
+  const round=isPractice()?0:min(2,match.round)
+  s=type>=firstScenario?createScenario(type-firstScenario,variation,round,sessionLevel,career.habit):
+    createPlay(build?4:type,variation,round,sessionLevel,career.habit,finish?.extra)
   if(build){
-    s.build=newBuild(variation,type===4?1:0,sessionLevel)
+    s.build=type===skillDrill?newOneOnOne(variation,sessionLevel):newBuild(variation,type===4?1:0,sessionLevel)
     s.stage='build'
     s.active=true
   }
@@ -181,15 +188,17 @@ function lessonAim(){
   refresh()
 }
 function duelHud(){
-  const d=s.duel,live=d.status==='playing',won=d.status==='won'
+  const skill=s.build?.skill,d=skill||s.duel,live=d.status==='playing',won=d.status==='won'
   $('duel').dataset.state=d.status
-  text('duelTitle',live?(d.hits?'Break free':'Hold your ground'):won?'You’re free!':'Marked out')
+  text('duelTitle',skill?
+    (live?(d.hits?'Push past':'Sell the fake'):won?'You’re through!':'Tackled'):
+    live?(d.hits?'Break free':'Hold your ground'):won?'You’re free!':'Marked out')
   if(mobile){
     $('action').classList.toggle('beat',live&&d.good)
     $('action').classList.toggle('dormant',!live)
   }
-  text('duelName',s.c.type===5?'Corner duel':'Cross duel')
-  text('duelKind',s.pass.loft?'Header':'Volley')
+  text('duelName',skill?'1v1':s.c.type===5?'Corner duel':'Cross duel')
+  text('duelKind',skill?skill.kind:s.pass.loft?'Header':'Volley')
   text('duelStatus',Math.min(2,d.hits+1)+' / 2')
   $('duelTrack').classList.toggle('good',live&&d.good)
   $('duelSweet').style.left=(d.center-d.radius)*100+'%'
@@ -198,11 +207,12 @@ function duelHud(){
   text('duelCue',d.good?'Tap now':d.hits?'One more':'First tap')
   show('duelPlay',live)
   show('duelFeedback',!live)
-  if(!live)text('duelFeedback',won?(s.pass.loft?'Get ready to head it':'Get ready to volley'):(d.early?'Too early':'Too late'))
+  if(!live)text('duelFeedback',won?(skill?'Defender beaten':s.pass.loft?'Get ready to head it':'Get ready to volley'):(d.early?'Too early':'Too late'))
 }
 function refresh(){
   const {stage,c,pass,r}=s,pr=isPractice(),start=stage==='setup',aim=stage==='aim',finished=stage==='result'
-  const building=stage==='build'
+  const skill=stage==='build'&&s.build.mode==='skill'
+  const building=stage==='build'&&!skill
   const golden=match.index===5
   const score=pr?Number(s.counted&&r?.type==='Goal'):homeNow()
   const game=survival&&fixture(), inLeague=survival&&!pr
@@ -224,7 +234,7 @@ function refresh(){
     show('stakes',!welcome)
   }
   text('chance',s.lesson?'Tutorial':pr?'Practice   /   '+pad(practice+1):golden?'Deciding penalty':'Chance  '+pad(match.index+1)+'  /  05')
-  text('type',start?types[c.type]:stage==='serve'?'Incoming':pass?(pass.loft?'Header':'Volley'):types[c.type])
+  text('type',s.scenario?s.scenario.name:start?types[c.type]:stage==='serve'?'Incoming':pass?(pass.loft?'Header':'Volley'):types[c.type])
   text('metres',round(start?pass.range:hypot(s.a.z,s.a.x))+' m')
   show('mode',aim||start||stage==='serve'||building&&s.build.mode==='choose')
   show('buildPanel',building)
@@ -242,14 +252,14 @@ function refresh(){
     let good=r.type==='Goal'
     text('outcome',good?'Goal!':r.type)
     $('outcome').style.color=good?'var(--green)':'white'
-    let tip=s.loss?s.loss.tip:good?s.shot.header?'Header':pass?'Volley':abs(s.shot.bend)>.35?'Curling finish':abs(r.p.x)>2.5&&r.p.y>1.5?'Top corner':types[c.type]:
+    let tip=s.loss?s.loss.tip:good?s.scenario?s.scenario.name:s.shot.header?'Header':pass?'Volley':abs(s.shot.bend)>.35?'Curling finish':abs(r.p.x)>2.5&&r.p.y>1.5?'Top corner':types[c.type]:
       ({Blocked:c.type===0?'Aim past the wall, then curl back in':'Shoot before the block',Saved:'Try the other side or curl after shooting',Over:'Lower your aim',Wide:abs(s.shot?.bend||0)>.55?'Full curl can go wide · Try a light tap':'Bring it inside the post',Crossbar:'Aim under the bar','Off the post':'Aim a little further in'})[r.type]
     if(!good&&s.shot&&s.shot.timing.label!=='Clean strike')tip=s.shot.timing.label+' · Release in green'
     text('summary',s.loss?tip:round(s.shot.speed*3.6)+' km/h   ·   '+tip)
   }
-  show('duel',stage==='duel')
-  if(stage==='duel')duelHud()
-  show('footer',!welcome&&!s.spin?.open&&!['action','loss','duel'].includes(stage)||s.replay)
+  show('duel',skill||stage==='duel')
+  if(skill||stage==='duel')duelHud()
+  show('footer',!skill&&!welcome&&!s.spin?.open&&!['action','loss','duel'].includes(stage)||s.replay)
   const shoot=hint('Space',s.charge>=0?'Release in green':s.storedCharge!=null?'Hold to resume charge':start?'Hold to cross · release in green':'Hold · release in green')
   const hints=aim?(mouse?hint('Mouse','Aim at goal'):hint('← →','Initial aim')+hint('↑ ↓','Height'))+(c.type===4?hint('A D','Cut'):'')+shoot:
     start?hint('← →','Runner')+hint('↑','Header')+hint('↓','Volley')+shoot:
@@ -261,7 +271,6 @@ function refresh(){
   $('rightHints').innerHTML=(aim&&c.type===0?hint('T','Tutorial'):'')+((aim||start)?hint('X','Difficulty'):'')+hint('C','Camera')+hint('Esc','Menu')
   if(building){
     text('type',s.build.title)
-    text('chance',pr?'Practice  /  07':'Chance  '+pad(match.index+1)+'  /  05')
     show('clock',s.build.mode==='choose')
     text('clockCaption','Decide')
     show('footer',s.build.mode==='choose')
@@ -302,11 +311,16 @@ function buildHud(){
   if(panel.dataset.state!==b.mode)panel.dataset.state=b.mode
   if(panel.dataset.phase!==String(b.phase+1))panel.dataset.phase=b.phase+1
   if(panel.dataset.count!==String(b.count))panel.dataset.count=b.count
-  text('buildCount','Phase '+(b.phase+1)+' / '+b.count)
+  text('buildCount',b.isolation?'1v1':'Phase '+(b.phase+1)+' / '+b.count)
   text('metres',round(hypot(b.attack[b.carrier].x,b.attack[b.carrier].z))+' m')
   if(playing){
     const r=b.move.route
-    text('buildCall',b.move.intercept?'Under pressure':r.name)
+    if(b.move.skillApproach){
+      text('buildCall','1v1')
+      text('buildNote','Get ready · Two taps in green')
+      return
+    }
+    text('buildCall',b.move.skillExit?'Past the defender':b.move.intercept?'Under pressure':r.name)
     const action=b.move.intercept?'':r.finish===3?'Prepare to cross':r.finish===1?'Prepare to volley':r.finish===4?'Prepare to shoot':''
     text('buildNote',action+(b.extra?' · +'+b.extra.toFixed(1)+'s to finish':''))
     return
@@ -316,9 +330,12 @@ function buildHud(){
   $('clock').classList.toggle('urgent',left<1.5)
   $('clockFill').style.transform='scaleX('+left/b.total+')'
   const current=b.routes[b.selected]
-  const type=current.kind==='dribble'?'Dribble':'Pass'
-  text('buildHelp',current.open?(mobile?'Choose a lane · Tap '+type:'Choose an open lane'):'Marked · Wait or switch')
-  $('buildHelp').classList.toggle('warn',!current.open)
+  const skill=!current.open&&current.kind==='dribble'
+  const type=skill?'Skill':current.kind==='dribble'?'Dribble':'Pass'
+  text('buildHelp',skill?(mobile?'Tap Skill to beat the marker':'Take him on · Two timed taps'):
+    current.open?(mobile?'Choose a lane · Tap '+type:'Choose an open lane'):'Marked · Wait or switch')
+  $('buildHelp').classList.toggle('warn',!current.open&&!skill)
+  $('buildHelp').classList.toggle('skill',skill)
   if(mobile){
     text('actLabel',type)
     text('actCue','Tap')
@@ -326,19 +343,20 @@ function buildHud(){
   }
   b.routes.forEach((r,i)=>{
     const el=choices[i],selected=i===b.selected
-    const cls=(r.open?'open':'closed')+(selected?' selected':'')
+    const trick=!r.open&&r.kind==='dribble'
+    const cls=(r.open?'open':trick?'closed trick':'closed')+(selected?' selected':'')
     if(el.className!==cls)el.className=cls
     if(el.dataset.kind!==r.kind)el.dataset.kind=r.kind
     const finish=String(r.finish??'')
     if(el.dataset.finish!==finish)el.dataset.finish=finish
     if(el.getAttribute('aria-pressed')!==String(selected))el.setAttribute('aria-pressed',String(selected))
     text('move'+i,r.name)
-    text('zone'+i,r.open?(r.finish===3?'Cross':r.finish===4?'Shoot':r.finish===1?'Volley':'Open'):'Marked')
+    text('zone'+i,trick?'1v1 · Skill':r.open?(r.finish===3?'Cross':r.finish===4?'Shoot':r.finish===1?'Volley':'Open'):'Marked')
   })
 }
 function stepBuild(dt){
   const b=s.build,before=b.total-b.age,m=b.move
-  const t=m?.t
+  const t=m?.t,good=b.skill?.good
   const change=advanceBuild(b,dt)
   if(m&&t<.22&&m.t>=.22)sound.play('kick',m.route.kind==='dribble'?.2:.52)
   if(change==='lost'){
@@ -348,8 +366,13 @@ function stepBuild(dt){
     setup(m.route.finish,m.route.finishSeed,b)
     sound.play('confirm')
   }else if(change){
-    if(change==='phase')sound.play('confirm')
+    if(change==='phase'){setLevel(s,sessionLevel);sound.play('confirm')}
+    if(change==='skill'){held.clear();sound.play('tick')}
+    if(change==='burst')sound.play('kick',.4)
     refresh()
+  }else if(b.mode==='skill'){
+    if(!good&&b.skill.good)sound.play('tick')
+    duelHud()
   }else if(b.mode==='choose'){
     if(before>1.5&&b.total-b.age<=1.5)sound.play('tick')
     buildHud()
@@ -494,7 +517,7 @@ function retry(){
     if(s.stage!=='result'||!canRetry()){message(canRetry()?'Retry after this chance':'No retries left this match');return}
     match.retries--;delete match.pending;save()
   }
-  if(s.fromBuild){setup();return}
+  if(s.fromBuild||s.scenario){setup();return}
   const saved=s.aim,pass=s.pass,seed=s.c.seed,finishedMove=s.shot
   setup(s.c.type,seed)
   if(finishedMove||!s.c.wing){
@@ -615,13 +638,15 @@ function openMenu(row=isPractice()?1:0){
 function paintMenu(){
   if(mobile){
     $('panel').className='phoneMenu'
-    $('panel').innerHTML=phoneMenu({survival,practice:isPractice(),sessionLevel,types,sound:soundLabel(),cam})
+    $('panel').innerHTML=phoneMenu({survival,practice:isPractice(),sessionLevel,types:drills,drillCodes,sound:soundLabel(),cam})
     return
   }
   const mode=survival?'Season':'Cup'
-  const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to '+mode.toLowerCase():survival?'League table':'Cup run',...drills,'Difficulty',survival?'Switch to Cup':'The Great Escape']
+  const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to '+mode.toLowerCase():survival?'League table':'Cup run',...drills,'Tutorial','Difficulty',survival?'Switch to Cup':'The Great Escape']
   const stat=(q,name)=>q+' '+name+(q===1?'':'s')
-  let body=rows.map((title,i)=>'<button type="button" data-row="'+i+'" class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?(isPractice()?'P':survival?'B':rounds[match.round]):i===levelRow?'‹  '+sessionLevel+'  ›   ·   X':i===competitionRow?'K':i-1)+'</span></button>').join('')
+  const labels=['Esc',isPractice()?'P':survival?'B':rounds[match.round],...drillKeys,'T','‹  '+sessionLevel+'  ›   ·   X','K']
+  const items=rows.map((title,i)=>'<button type="button" data-row="'+i+'" class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+labels[i]+'</span></button>')
+  const body=items.slice(0,2).join('')+'<div class="practiceTitle caption">Practice</div><div class="practiceList">'+items.slice(2,levelRow).join('')+'</div>'+items.slice(levelRow).join('')
   const keys=[['WASD / Arrows','Aim or pick a runner'],['Mouse','Point at goal to aim'],['Click / Space','Hold and release in green'],['A D / ← →','Curl after release'],['R   /   N','Retry / next practice setup'],['C   /   V','Camera / replay after shot'],['T   /   F','Tutorial / fullscreen'],['M',soundLabel()+' · Press M to '+(career.muted?'unmute':'mute')]]
   let how=[
     'Point at goal or use the keys. Hold the left mouse button or Space for power. Release in green, then tap A or D for curl.',
@@ -633,10 +658,15 @@ function paintMenu(){
     'Cut left or right with A and D. Aim independently with the mouse or arrows. After you shoot, A and D curl the ball.',
     'Hit a marked runner in the box to start a duel. Tap Space or Enter once in each green zone to break free, then charge your finish.',
     'Click an open lane, or use A W D and tap Space. Run down either wing to cross, or set up a volley from a teammate’s delivery.',
+    'Pick the blue dribble lane. Tap once in green to sell the fake and again to go past the defender. Aim and charge your shot.',
+    'Arrive late as your teammate pulls the ball back from the byline. Aim across the keeper and hit it first time.',
+    'Play off the winger and break through the middle. Hold as the return ball arrives, then release in green.',
+    'Run behind the last defender. Catch the dropping pass on the volley before the keeper can close you down.',
+    'Learn how to aim, power and curl a free kick. Press T to leave at any time.',
     ({Normal:'Normal gives you a longer clock and a wider green band.',Pro:'Pro gives you time to aim. Release in green for a clean strike.',Elite:'Elite has the shortest clocks, tightest timing and strongest keepers.'})[sessionLevel] + ' Use ← → to switch. Each launch starts on Pro.',
     survival?'Play the original knockout tournament with Riverton. Your United season will be saved.':'Take over Manchester United for the last four league matches. Your Cup run will be saved.'
   ][selected]
-  $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Play&nbsp; / &nbsp;Practice 1–7</div>'+body+'</div><div><div class="caption">Keyboard &amp; mouse</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('↑ ↓','Choose')+hint('Enter',selected===levelRow?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+(survival?stat(career.escapes||0,'escape'):stat(career.cups,'cup'))+'</div></div>'
+  $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Match</div>'+body+'</div><div><div class="caption">Keyboard &amp; mouse</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('← ↑ ↓ →','Choose')+hint('Enter',selected===levelRow?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+(survival?stat(career.escapes||0,'escape'):stat(career.cups,'cup'))+'</div></div>'
 }
 if(!mobile){
   document.addEventListener('click',event=>{
@@ -672,6 +702,7 @@ function difficulty(direction=1){
   }
 }
 function pick(i){
+  if(i===tutorialRow){startLesson();return}
   closeMenu()
   if(i===0||i===levelRow)return
   if(i===competitionRow){switchCompetition();return}
@@ -817,10 +848,11 @@ function press(k,target){
     dismissWelcome()
     if(go||k==='Escape')return
   }
-  if(k.startsWith('Digit')){
+  const drill=drillCodes.indexOf(k)
+  if(drill!==-1){
     if(s.lesson)finishLesson(false)
     if(post)closePost()
-    pick(Number(k.slice(-1))+1);return
+    pick(drill+2);return
   }
   if(k==='Escape'||k==='KeyH'){
     if(s.lesson){
@@ -852,22 +884,31 @@ function press(k,target){
   if(menu){
     if(mobile&&k==='KeyC'){cam=1-cam;s.cam=cam;paintMenu();return}
     if(k==='KeyX'||selected===levelRow&&['ArrowRight','ArrowLeft'].includes(k)){selected=levelRow;difficulty(k==='ArrowLeft'?-1:1);return}
-    if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?competitionRow:1))%(competitionRow+1);paintMenu();sound.play('tick')}
+    if(arrow.includes(k)){
+      const delta=k==='ArrowUp'||k==='ArrowLeft'?-1:1
+      if(selected>=2&&selected<levelRow&&(k==='ArrowUp'||k==='ArrowDown')){
+        selected=clamp(selected+delta*2,1,levelRow)
+      }else selected=(selected+delta+competitionRow+1)%(competitionRow+1)
+      paintMenu()
+      $('panel').querySelector('.menurow.active').scrollIntoView({block:'nearest'})
+      sound.play('tick')
+    }
     if(go)pick(selected)
+    return
+  }
+  const duel=activeDuel(s)
+  if(duel){
+    if(go&&duel.status==='playing'){
+      tapDuel(duel)
+      sound.play(duel.status==='lost'?'tick':'confirm')
+      duelHud()
+    }
     return
   }
   if(s.stage==='build'&&(go||arrow.includes(k))){
     if(s.build.mode==='choose'){
       if(go){playRoute(s.build);held.clear();refresh()}
       else chooseLane(k==='ArrowLeft'?0:k==='ArrowRight'?2:1)
-    }
-    return
-  }
-  if(s.stage==='duel'){
-    if(go&&s.duel.status==='playing'){
-      tapDuel(s.duel)
-      sound.play(s.duel.status==='lost'?'tick':'confirm')
-      duelHud()
     }
     return
   }
@@ -955,6 +996,7 @@ function step(dt){
     const last=s.pt
     s.pt=s.spin?.open?flightStep(dt):s.pt+dt*(s.pt>0?.95:1)
     if(last<0&&s.pt>=0)sound.play('kick',s.pass.power)
+    if(last<s.pass.returnTime&&s.pt>=s.pass.returnTime)sound.play('kick',.46)
     if(s.pass.duelEligible&&!s.spin?.open&&s.pt>=s.pass.duration*.56){
       held.clear();startDuel(s);refresh();return
     }
@@ -1033,7 +1075,7 @@ if(mobile){
   window.addEventListener('pointerup',()=>sound.unlock(),{once:true})
   touch=bindTouch({press,release,cancel:interrupt,state:()=>({
     stage:s?.stage,choosing:s?.build?.mode==='choose',type:s?.c.type,spin:!!s?.spin?.open&&!s.replay,
-    lesson:s?.lesson?.step||0,duel:s?.duel?.status==='playing',
+    lesson:s?.lesson?.step||0,duel:activeDuel(s)?.status==='playing',
     blocked:!s||welcome||menu||!!post||portrait()
   })})
   installPhone(press,upright=>{

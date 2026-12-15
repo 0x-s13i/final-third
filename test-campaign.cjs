@@ -7,16 +7,16 @@ const followBuild = require('./test-buildup.cjs')
 // One draw, one win and one loss leave United needing a last-day victory.
 const fixtures = [
   ['eve', 1, 1, [
-    ['free kick', -53, 17, 12], ['volley'], ['penalty'], ['cross'], ['breakaway']
+    ['free kick', -53, 17, 12], ['cutback'], ['penalty'], ['cross'], ['breakaway']
   ]],
   ['wol', 1, 3, [
-    ['corner'], ['breakaway'], ['free kick', 53, 17, -12], ['cross'], ['penalty', 26, 17]
+    ['corner'], ['breakaway'], ['one-two', 24, 12], ['cross'], ['penalty', 26, 17]
   ]],
   ['tot', 2, 0, [
-    ['breakaway'], ['cross'], ['volley'], ['corner'], ['penalty', 26, 17]
+    ['breakaway'], ['cross'], ['lofted pass'], ['corner'], ['penalty', 26, 17]
   ]],
   ['new', 2, 3, [
-    ['volley', -31, 13, 0, 1], ['penalty', 26, 17], ['corner'], ['breakaway'], ['free kick', -19, 17, 0, 11]
+    ['volley', -31, 13, 0, 1], ['penalty', 26, 17], ['1v1'], ['breakaway'], ['free kick', -19, 17, 0, 11]
   ]]
 ]
 
@@ -73,6 +73,16 @@ async function run(page, {errors, advance, visible, shoot, curl, text, tap, scor
     assert.equal((await read()).season.retries, 1)
     for (const [index, [kind, x = 0, frames = 1, spin = 0, y = 0]] of shots.entries()) {
       await score(home, away)
+      if (kind === '1v1') {
+        assert.equal(await text('#type'), '1v1')
+        await tap('Space')
+        for (const beat of [1,2]) {
+          await visible('#duelTrack.good')
+          assert.equal(await text('#duelStatus'), beat+' / 2')
+          await tap('Space')
+        }
+        await visible('#meter')
+      }
       if (kind === 'cross' || kind === 'breakaway') {
         await followBuild(page, visible, kind)
         await visible('#meter')
@@ -82,7 +92,7 @@ async function run(page, {errors, advance, visible, shoot, curl, text, tap, scor
       assert.equal(await text('#chance'), 'chance 0' + (index + 1) + ' / 05')
       if (round === 3 && index === 0) assert.match(await text('#stakes'), /3 goals to stay up/)
       await visible('#meter')
-      assert.equal(await text('#type'), kind)
+      assert.equal(await text('#type'), kind === '1v1' ? 'breakaway' : kind)
       if (round === 0 && index === 2) {
         await shoot(1)
         assert.notEqual(await text('#outcome'), 'goal!')

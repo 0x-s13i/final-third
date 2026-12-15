@@ -300,6 +300,15 @@ button.menurow,button.hint{font:inherit;color:inherit;cursor:pointer;pointer-eve
 button.menurow{width:100%;background:transparent;border:0;border-bottom:1px solid #fff2}
 button.menurow.active{color:var(--navy);background:var(--green)}
 button.menurow:not(.active):hover{background:#ffffff14}
+#panel .practiceTitle{margin:.92em 0 .59em}
+.practiceList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32em;margin:0 0 .64em}
+.practiceList button.menurow{min-height:2.25em;border-radius:4px;padding:.3em .54em;border:1px solid #ffffff14;font-size:.94em;gap:.45em}
+.practiceList button.menurow:not(.active){background:#ffffff0a}
+.practiceList button.menurow:not(.active):hover{background:#ffffff21}
+.practiceList button.menurow[data-row="9"]:not(.active){color:#9de8ff;border-color:#78dcff70}
+.practiceList .menurow span:last-child{padding:.18em .34em;border-radius:3px;background:#0410257a;min-width:1.67em;text-align:center}
+.practiceList .menurow.active span:last-child{color:white;background:var(--navy)}
+@media(max-height:650px){.practiceList button.menurow{min-height:1.94em;padding-block:.14em}}
 button.hint{background:transparent;border:0;padding:0}
 html:not(.touch) #hud:has(#targetPanel:not([hidden])) #hints{gap:1.1em}
 button.hint span{margin-left:.26em}
@@ -327,6 +336,9 @@ html:not(.touch) #overlay:not([hidden]),html:not(.touch) #welcome{pointer-events
 #buildRoutes button.selected{background:var(--green);color:var(--navy);border-color:#efffb2}
 #buildRoutes button.selected span{background:var(--navy);color:white}
 #buildRoutes button.selected.closed{background:#ff996a;border-color:#ffdabb}
+#buildHelp.skill{color:#a1eaff}
+#buildRoutes button.trick{border-color:#72d7ffba;color:#9fe8ff;background:#082238ec}
+#buildRoutes button.trick.selected{color:#05162c;background:#85e5ff;border-color:#c3f4ff}
 #playingMove{display:none}
 #buildPanel[data-state=move]{bottom:6vh;width:auto}
 #buildPanel[data-state=move] .buildHead,#buildPanel[data-state=move] #buildRoutes{display:none}
@@ -350,9 +362,6 @@ html.touch #buildPanel{bottom:var(--bottom);font-size:clamp(10px,min(1.57vw,3.17
 .touch .buildHead{margin-bottom:.4em}
 .touch #hud.building #mode .title{font-size:1.45em}
 .touch #hud.building #mode .small{display:none}
-.touch #panel.phoneMenu .phoneTips{gap:.65em}
-.touch .phoneTips span{margin-right:auto}
-.touch #panel.phoneMenu .phoneTips button{padding-inline:.9em;white-space:nowrap}
 @media(max-width:720px){
   .touch #buildRoutes button{grid-template-columns:auto;text-align:center;justify-items:center;position:relative;gap:1px;padding:.48em .11em}
   .touch #buildRoutes button span{grid-row:auto;position:absolute;top:-.65em;left:0;background:var(--navy);color:white;border:1px solid #fffa;font-size:1em;width:1.5em}
@@ -360,7 +369,6 @@ html.touch #buildPanel{bottom:var(--bottom);font-size:clamp(10px,min(1.57vw,3.17
   .touch #buildRoutes button b{font-size:1.02em;align-self:end}
   .touch #buildRoutes button small{align-self:start}
   .touch #hud #welcome .actions button{font-size:1.06em}
-  .touch #overlay #panel .phoneTips button{padding-inline:.55em}
 }
 @media(max-height:310px){
   .touch #buildRoutes button{min-height:37px}

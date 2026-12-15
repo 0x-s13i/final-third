@@ -131,13 +131,14 @@ html.touch{
 .touch #overlay button{font-size:clamp(12px,3.27dvh,17px);padding:.56em 1.1em;min-height:40px;line-height:1.1;background:#ffffff0a;border-color:#ffffff38}
 .touch #overlay button:active{background:#324960}
 .touch #overlay .bar button:first-child,.touch #overlay .phoneMenu>.row:first-child button{background:var(--green);color:var(--navy)}
-.phoneMenuCols{display:grid;grid-template-columns:1fr 1fr;gap:2em;margin:1.1em 0}
+.phoneMenuCols{display:grid;grid-template-columns:2fr 3fr;gap:1.35em;margin:1.1em 0 0}
+.touch #panel .practiceGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.touch #panel .practiceGrid button{padding-inline:.16em}
+.touch #panel .practiceGrid button:nth-child(8){border-color:#62dffd80;color:#8ee9ff}
 .touch #panel.phoneMenu .caption{margin-bottom:.57em;font-size:.91em}
 .phoneGrid{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
 .touch #panel .phoneGrid button{padding:.5em}
 .touch #panel .phoneGrid button:last-child:nth-child(odd){grid-column:span 2}
-.phoneTips{border-top:1px solid #fff3;padding-top:.9em;gap:1em;font-weight:500;font-size:1.06em}
-.touch #panel .phoneTips button{font-weight:700}
 .touch #overlay #panel.campaign{font-size:clamp(10px,2.93dvh,16px)}
 .touch #panel.campaign .caption{margin-bottom:.35em;font-size:.9em}
 .touch .campaign .scoreline h2{font-size:1.8em}
@@ -159,7 +160,7 @@ html.touch{
   .touch #welcome h2{font-size:2.53em}
   .touch #overlay #panel{padding:.8em 1.3em}
   .touch .phoneMenuCols{margin:.69em 0;gap:1em}
-  .touch .phoneTips,.touch #panel .bar{padding-top:.54em}
+  .touch #panel .bar{padding-top:.54em}
   .touch #overlay button{min-height:36px}
   .touch .campaign .seasonSummary,.touch #panel .nextStory{margin:.5em 0}
   .touch .campaign td,.touch .campaign th{padding:.17em .4em}
@@ -175,7 +176,6 @@ html.touch{
   .touch #tools{gap:4px}
   .touch .score{font-size:10px}
   .touch #stakes{max-width:31vw;font-size:10px}
-  .touch #panel .phoneTips span{font-size:11px}
   .touch #panel .phoneGrid button{padding:.35em}
 }
 
@@ -191,7 +191,6 @@ html.touch{
   .touch #welcome .mission{padding:.36em 0}
   .touch #welcome h2{font-size:2.4em}
   .touch #welcome .actions{position:sticky;bottom:0;background:#081527}
-  .touch #panel.phoneMenu .phoneTips{padding-top:.38em}
   .touch #panel.phoneMenu .phoneMenuCols{margin:.39em 0}
   .touch #meter{padding:.25em .9em .45em}
   .touch #stickCue{top:100%}
