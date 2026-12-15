@@ -22,7 +22,7 @@ export function phoneMenu({survival,practice,sessionLevel,types,sound,cam}){
     '<div><div class="caption">Practice</div><div class="phoneGrid">'+
     types.map((name,i)=>button('Digit'+(i+1),name)).join('')+'</div></div></div>'+
     '<div class="row phoneTips"><span>Move the stick to aim. Hold Shoot and release in green.<br>Move the stick again to curl left or right.</span>'+
-    button('KeyT','Tutorial')+'</div>'
+    button('Digit7','Build-up')+button('KeyT','Tutorial')+'</div>'
 }
 export function installPhone(press,rotate){
   document.documentElement.classList.add('touch')
@@ -56,7 +56,8 @@ export function phoneHud(s,{welcome,practice,retry,lessonReturn}){
   const incoming=stage==='serve'&&!pass.cut&&!pass.duelEligible
   const canFinish=incoming||aim
   const cut=aim&&c.type===4
-  const ready=result||replay||duel&&s.duel.status==='playing'||setup||canFinish
+  const route=stage==='build'&&s.build.mode==='choose'
+  const ready=route||result||replay||duel&&s.duel.status==='playing'||setup||canFinish
   const hud=$('hud')
   hud.classList.toggle('intro',welcome)
   hud.classList.toggle('guided',!!lesson)
@@ -70,7 +71,7 @@ export function phoneHud(s,{welcome,practice,retry,lessonReturn}){
   show('retryTouch',retry||!!lesson)
   show('replayTouch',result&&!!s.shot&&!lesson)
   text('retryTouch',lesson?'Repeat':practice?'Retry':'Retry · 1')
-  const steering=!replay&&(spin||canFinish||setup)&&lesson?.step!==2
+  const steering=!replay&&(spin||canFinish||setup||route)&&lesson?.step!==2
   $('steering').classList.toggle('dormant',!steering)
   text('stickCue',spin?'Curl':setup?'← Runner →':incoming?'Aim':'Aim')
   $('action').classList.toggle('dormant',!ready||lesson?.step===1)

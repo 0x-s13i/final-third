@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const { resolve } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const puppeteer = require('puppeteer-core')
+const followBuild = require('./test-buildup.cjs')
 
 const executablePath = process.env.CHROME_PATH
 if (!executablePath) throw new Error('Set CHROME_PATH to a Chromium browser executable first.')
@@ -218,8 +219,40 @@ async function run(page) {
   assert.deepEqual(errors, [])
   console.log('PASS — stick delivery, corner duel rhythm, volley and return to season on a small phone')
 
+  await tap('#pauseTouch')
+  await menu('Digit7')
+  await target('#stick')
+  await target('#action')
+  assert.ok(await visible('#buildPanel'))
+  const heldStick = await joystick()
+  await heldStick.move(1, -.66)
+  const selectedLane = () => page.$eval('#buildRoutes button.selected', el => el.firstElementChild.textContent)
+  assert.equal(await selectedLane(), '→')
+  await waitFor('#buildRoutes button.selected.open')
+  await tap('#action')
+  await waitFor('#buildPanel[data-phase="2"][data-state="choose"]')
+  assert.equal(await selectedLane(), '→')
+  await heldStick.move(.32, -1)
+  assert.equal(await selectedLane(), '↑')
+  await heldStick.end()
+  await tap('#cupExit')
+  assert.equal(await text('#chance'), 'chance 02 / 05')
+
   // Accept weak efforts for a 1–1 finish and exercise every chance type.
   for (const chance of ['volley', 'penalty', 'cross', 'breakaway']) {
+    if (chance === 'cross' || chance === 'breakaway') {
+      await followBuild(page, waitFor, chance, {
+        select: async (slot, route) => {
+          if (chance === 'cross') return tap(route)
+          const stick = await joystick()
+          // Move away from the default centre before choosing the run.
+          await stick.move(slot === 0 ? 1 : -1)
+          await stick.move(slot - 1, slot === 1 ? -1 : 0)
+          await stick.end()
+        },
+        commit: () => tap('#action')
+      })
+    }
     await waitFor('#meter')
     assert.equal(await text('#type'), chance)
     if (chance === 'breakaway') {
@@ -252,7 +285,7 @@ async function run(page) {
   assert.equal(await page.$eval('#soundSwitch', el => el.getAttribute('aria-pressed')), 'false')
   await target('#stick')
   await target('#action')
-  console.log('PASS — full match, breakaway cuts, report, Cup switch and saved season on landscape reload')
+  console.log('PASS — full match, touch and stick build-ups, breakaway cuts, report, Cup switch and saved season on landscape reload')
 }
 
 ;(async () => {

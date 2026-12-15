@@ -10,7 +10,7 @@ Open the game on a phone or tablet in landscape, or play on a computer with a ke
 
 ## Playing on a phone
 
-Turn the phone sideways and tap **Kick off** or **Tutorial**. If you still see the rotation prompt, check your screen rotation lock.
+Turn the phone sideways and tap **Kick off**, **Build-up** or **Tutorial**. If you still see the rotation prompt, check your screen rotation lock.
 
 1. Move the left stick across the goal to aim and up or down to adjust height. A small movement gives finer control.
 2. Hold **Shoot** with your right thumb. You can keep aiming while you charge. Release when the meter reaches green.
@@ -37,6 +37,16 @@ United’s score always appears on the left. Press **B** for the bottom five, re
 The league table updates at full time. Other clubs follow a scripted run of results, with goal difference deciding ties on points. The campaign ends when United secure safety or can no longer reach 37. Press **Enter** at the final report to start another season.
 
 Press **K** to switch between the United season and Riverton’s Cup run. Each competition saves separately. Previous Cup players can return to their old match with **K** at the story introduction.
+
+## Build an attack from halfway
+
+Choose **Build-up** on the opening screen, press **7**, or tap **Pause → Build-up** on your phone. You can try six setups without spending a match chance. Seven of the 20 league attacks now start in midfield, beginning with the fourth chance against Everton. The Cup keeps its short chances.
+
+1. **Read the runners.** In each of two or three phases, choose a lane with **← ↑ →**. On a phone, point the stick or tap a lane. White lanes are open and lime shows your selected open lane. An orange × means a defender can win the ball there.
+2. **Tap to play.** Tap **Space** or **Enter** on the keyboard, or **Pass** or **Dribble** on the phone. You can wait for a marker to move, but the pressing defender takes the ball if the clock expires. Quick moves through clear gaps earn up to 0.8 seconds of extra shooting time.
+3. **Choose the finish.** Send the striker through the middle for a breakaway, pick **Early cross** for a first-time volley, or take the other wing and deliver your own cross for a header or volley. Hold and release in green as usual when the power meter appears.
+
+Try passing right from halfway, dribbling down the wing and slipping a through ball inside to the No. 10. A retry starts the whole move again. In practice, **N** changes the starting setup and **P** returns to the match.
 
 ## Your first free kick
 
@@ -67,6 +77,7 @@ The power meter fills once. Tapping Space can leave a shot short. Holding too lo
 
 | Keys | Action |
 | --- | --- |
+| ← ↑ → during build-up | Choose a lane, then tap Space or Enter to play it |
 | ← → before release | Aim across goal or choose the runner on that side of the box |
 | ↑ ↓ or W / S | Raise or lower the shot. On a delivery, choose ↑ for a header or ↓ for a volley |
 | ← → after release | Press again to curl a shot, cross or corner while **Tap to curl** is visible |
@@ -112,6 +123,7 @@ Press a number to jump into practice. Each type has six setups, with changes to 
 | 4 | Cross | 6.3 s to deliver | Switch runners as the markers move. Watch for **Open**. |
 | 5 | Breakaway | 5.5 s | Cut across a chasing defender and shoot before the keeper closes the angle. |
 | 6 | Corner | 6.7 s to deliver | Find an open runner or take on a marker when **Marked · Duel** appears. |
+| 7 | Build-up | 7.0 s first decision, then 6.3 s | Find space with a pass or dribble, then choose how to finish. |
 
 The free kick and penalty clocks start when you first aim or charge. Breakaways, crosses and corners start immediately. Release before the clock runs out. Waiting until the last moment costs pace and accuracy.
 
@@ -156,7 +168,9 @@ The browser tests use Puppeteer Core and an installed Chromium browser. Set CHRO
 CHROME_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:cup
 ```
 
-Run **npm run test:mobile** with the same CHROME_PATH for the touch controls. It uses emulated phones in Chromium with independent touches, portrait and landscape changes, a guided goal, a full match, a corner duel, an interrupted charge and a reload.
+Run **npm run test:buildup** with the same CHROME_PATH to score from all three routes, lose possession, retry a league attack and test pauses, replays and reloads. The unit tests exercise 756 combinations of lanes, setups and difficulty levels.
+
+Run **npm run test:mobile** with the same CHROME_PATH for the touch controls. It uses emulated phones in Chromium with independent touches, portrait and landscape changes, a guided goal, a full match, consecutive passes with a held stick, a corner duel, an interrupted charge and a reload.
 
 Run **npm run test:campaign** to play through all four matches on Pro with keyboard input. It checks both outcomes of the final free kick, the table, saved match reports, switching competitions and migration of existing Cup saves. The unit tests also cover all 1,296 combinations of scores across the four matches.
 
@@ -168,7 +182,7 @@ The physics tests cover all practice variants, the cup schedule, tiebreaks, curl
 
 ## Publishing
 
-Each push to `main` publishes to [Vercel](https://github.com/0x-s13i/final-third/actions/workflows/vercel.yml) and [GitHub Pages](https://github.com/0x-s13i/final-third/actions/workflows/pages.yml). Both builds run the physics and season tests before publishing `dist/`.
+Each push to `main` publishes to [Vercel](https://github.com/0x-s13i/final-third/actions/workflows/vercel.yml) and [GitHub Pages](https://github.com/0x-s13i/final-third/actions/workflows/pages.yml). Both builds run the physics, season and build-up tests before publishing `dist/`.
 
 The Vercel workflow exchanges a GitHub Actions identity for a short-lived deployment token using [Vercel OIDC](https://vercel.com/docs/cli/oidc). The `final-third-main` policy allows only `.github/workflows/vercel.yml` on pushes to this repository’s `main` branch to deploy this project. The repository variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `VERCEL_DEPLOY_POLICY` select the team, project and policy.
 
@@ -183,6 +197,9 @@ The game needs no API keys or backend. To build for a different site, set `SITE_
 | src/campaign.js | Standings, matchday reports and the live goal requirement |
 | src/football.js | Cup schedule, field positions, shot paths, saves, blocks and rebounds |
 | src/play.js | Difficulty, clocks, release timing, runner movement, interceptions and defensive pressure |
+| src/buildup.js | Passing lanes, pressure, turnovers and the transition to a finish |
+| src/buildMotion.js | Running, footwork, ball flight, dribbles and interceptions |
+| src/attackView.js | Midfield tracking cameras, passing guides and player highlights |
 | src/duel.js | Timed taps, slow-motion corner flight and duel outcomes |
 | src/spin.js | Post-release curl, early flight timing and trajectory changes for shots and deliveries |
 | src/render.js | Cameras, scene animation and aiming guides |

@@ -1,3 +1,4 @@
+import {setBuildLevel} from './buildup.js'
 // All positions are in field metres. No random dice rolls for hits or misses.
 // Player position, the timing of the kick and defensive movement determine contact.
 import { clamp,blend,ease,mix,point,makeChance,sidespin } from './football.js'
@@ -11,6 +12,11 @@ function applyLevel(c,level){
 // Preserve elapsed fractions. Changing the setting cannot reset a clock,
 // cancel a shot, spend a retry or change a ball already in motion.
 export function setLevel(s,level){
+  if(s.stage==='build'){
+    applyLevel(s.c,level)
+    setBuildLevel(s.build.move?.next||s.build,s.c.level)
+    return true
+  }
   if(s.stage!=='aim'&&s.stage!=='setup'&&!(s.stage==='serve'&&!s.c.pass))return false
   if(s.c.level===level)return true
   const progress=s.age/s.total
@@ -24,8 +30,9 @@ export function setLevel(s,level){
   if(s.stage==='setup')preview(s)
   return true
 }
-export function createPlay(type,variation,round=0,level='Pro',habit=0){
+export function createPlay(type,variation,round=0,level='Pro',habit=0,finishTime=0){
   const c=makeChance(type,variation,round)
+  c.finishTime=finishTime
   applyLevel(c,level)
   c.start=c.keeper;c.read=0;c.habit=habit;c.pressure=0
   c.line=type===2?.22:type===4?2.35:1.15
@@ -41,7 +48,7 @@ export function createPlay(type,variation,round=0,level='Pro',habit=0){
 function clockDuration(s){
   let {c}=s,air=s.stage==='aim'&&c.wing
   const scale=c.elite?.79:c.level==='Pro'?1.24:1.5
-  return (air?(s.loft?2.78:3.02):[7.8,3.02,5.4,5.1,4.45,5.4][c.type])*scale*(1-.05*c.round)
+  return (air?(s.loft?2.78:3.02):[7.8,3.02,5.4,5.1,4.45,5.4][c.type])*scale*(1-.05*c.round)+(s.stage==='aim'?c.finishTime:0)
 }
 export function resetClock(s){
   s.age=0

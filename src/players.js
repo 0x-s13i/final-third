@@ -770,7 +770,7 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
     const spin=-s*(.5+.64*mix(overhead,.6,land))
     hand.rotation.set(mix(hand.rotation.x,-.065,weight),mix(hand.rotation.y,spin,weight),mix(hand.rotation.z,-s*.065,weight))
   }
-  function pose({time=0,run=0,phase=0,kick=0,volley=false,header=false,jump=0,dive=0,wall=false,ready=false,celebrate=0,celebrationTime=celebrate*1.1,despair=0,lean=0,landing=0,saveHeight=1,saveTarget=null,saveReach=0,catchBall=0,reachUp=0,duel=null}={}){
+  function pose({time=0,run=0,phase=0,kick=0,volley=false,header=false,jump=0,dive=0,wall=false,ready=false,celebrate=0,celebrationTime=celebrate*1.1,despair=0,lean=0,landing=0,saveHeight=1,saveTarget=null,saveReach=0,catchBall=0,reachUp=0,duel=null,shuffle=null}={}){
     kick=clamp(kick);run=clamp(run);jump=clamp(jump)
     const K=smooth(kick/.13)*smooth((1-kick)/.081),extension=clamp(abs(dive)),sign=dive>0?1:-1
     const land=clamp(landing)*smooth((extension-.15)/.31),D=mix(extension,1,land)
@@ -869,6 +869,15 @@ export function createPlayer({role='attacker',number=10,name='SILVA',skin,hair,v
       lateral=mix(lateral,s*.012,run);forward=mix(forward,.365*wave-.15*lift,run)
       ankle+=run*(.016+.29*lift**1.8+.058*max(0,-wave)*(1-drive))
       pitch+=run*(.08*wave-.44*lift-.115*max(0,-wave));toe*=1-.74*run
+      if(shuffle?.weight){
+        // Jockey laterally in midfield. The planted boot slides back in
+        // hip space while the other foot lifts to take the next step.
+        const {side,drive:advance,weight}=shuffle
+        lateral=mix(lateral,s*.164+.19*side*wave,weight)
+        forward=mix(forward,.271*advance*wave-.056*run*lift,weight)
+        ankle=mix(ankle,.096+.149*run*lift,weight)
+        pitch=mix(pitch,-.21*run*lift,weight)
+      }
       if(duel){
         const {brace,side,step}=duel,inside=s===side
         const load=sin(step)*s

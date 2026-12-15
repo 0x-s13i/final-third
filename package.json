@@ -4,7 +4,8 @@
   "description": "3D football for touch screens and keyboards",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node test-physics.mjs && node test-season.mjs",
+    "test": "node test-physics.mjs && node test-season.mjs && node test-attack.mjs",
+    "test:buildup": "node test-buildup.cjs",
     "test:mobile": "node test-mobile.cjs",
     "test:campaign": "node test-campaign.cjs",
     "test:duel": "node test-duel.cjs",

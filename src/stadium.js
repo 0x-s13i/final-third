@@ -158,6 +158,7 @@ function pitch(scene,mobile) {
 function lighting(scene,mobile) {
   scene.background=new T.Color(0x101933);
   scene.fog=new T.FogExp2(0x243651,.0061);
+  const banks=[];
   // Two banks of lamps produce opposing, overlapping soft shadows on the turf.
   function flood(rgb,power,x,y,z,res){
     const light=new T.DirectionalLight(rgb,power);
@@ -171,6 +172,7 @@ function lighting(scene,mobile) {
     sh.bias=-.00012;
     sh.normalBias=.012;
     scene.add(light,light.target);
+    banks.push({light,z});
   }
   flood(0xfffaec,2.88,-29,29,17,mobile?1024:2048);
   flood(0xd9edff,2.31,22,24,-31,mobile?0:1536);
@@ -198,6 +200,18 @@ function lighting(scene,mobile) {
   sky.position.z=52.5;
   sky.renderOrder=-1;
   scene.add(sky);
+  // Move the finite shadow cameras upfield without changing light
+  // directions. Keep them fixed during each play to avoid shimmering.
+  let current=13;
+  return midfield=>{
+    const center=midfield?33:13;
+    if(current===center)return;
+    current=center;
+    for(const {light,z} of banks){
+      light.position.z=z+center;
+      light.target.position.z=center;
+    }
+  };
 }
 
 // One bay is the distance between two staircases. Corners fan out as
@@ -908,9 +922,9 @@ function flags(scene,clock,homeDye) {
 
 export function createStadium(scene,renderer,mobile=false) {
   const clock={value:0},homeDye={value:new T.Vector4(0,0,0,0)};
-  lighting(scene,mobile);
+  const shadows=lighting(scene,mobile);
   pitch(scene,mobile);
   const setFixture=stadiumBowl(scene,clock,homeDye,mobile);
   flags(scene,clock,homeDye);
-  return {update(time,opponent){clock.value=time;setFixture(opponent);}};
+  return {update(time,opponent,midfield=false){clock.value=time;setFixture(opponent);shadows(midfield);}};
 }

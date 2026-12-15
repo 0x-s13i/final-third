@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {advanceBuild,newBuild,playRoute,setBuildLevel} from './src/buildup.js'
+import {buildFrame} from './src/buildMotion.js'
+import {createPlay,levels,receivePass,setLevel} from './src/play.js'
+
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' != '+b)
+function sameSpot(a,b){
+  near(a.x,b.x)
+  near(a.z,b.z)
+}
+
+test('Practice starts on halfway and alternates sides with three different openings',()=>{
+  const b=newBuild()
+  assert.equal(b.base[b.carrier].z,52.5)
+  assert.deepEqual(b.routes.map(r=>r.kind),['pass','dribble','pass'])
+  for(let i=0;i<3;i++){
+    const a=newBuild(i),mirror=newBuild(i+3)
+    assert.equal(a.count,[3,2,3][i])
+    assert.equal(a.style,mirror.style)
+    assert.equal(a.carrier,mirror.carrier)
+    assert.equal(a.side,-mirror.side)
+    assert.notEqual(a.style,newBuild(i,1).style)
+  }
+})
+
+test('All 756 routes lead to playable finishes and carry the ball continuously across decisions',()=>{
+  const count={1:0,3:0,4:0}
+  function visit(start){
+    for(const index of [0,1,2]){
+      const b=structuredClone(start)
+      const r=b.routes[index]
+      assert.equal(r.kind==='dribble',r.to===b.carrier)
+      for(let t=0;!r.open&&t<55;t++)advanceBuild(b,.04)
+      assert.ok(r.open,'A chosen lane must open in time')
+      b.selected=index
+      playRoute(b)
+      const m=b.move
+      assert.equal(m.intercept,null)
+      const arrival=buildFrame({...b,move:{...m,t:m.duration}})
+      for(let step=1;step<=5;step++){
+        assert.equal(advanceBuild(b,m.duration/6),undefined)
+        const {attack,defense,ball}=buildFrame(b)
+        for(const actor of [...attack,...defense])assert.ok(Number.isFinite(actor.p.x+actor.p.z+actor.yaw))
+        assert.ok(Number.isFinite(ball.x+ball.z)&&ball.y>.10)
+      }
+      const outcome=advanceBuild(b,m.duration/6+.001)
+      if(r.finish){
+        assert.equal(outcome,'finish')
+        assert.equal(advanceBuild(b,.1),undefined)
+        assert.ok(b.extra>=0&&b.extra<=.8)
+        const {c}=createPlay(r.finish,b.seed,0,b.level)
+        sameSpot(arrival.attack[r.to].p,c.wing||c.origin)
+        count[r.finish]++
+      }else{
+        assert.equal(outcome,'phase')
+        assert.equal(b.carrier,r.to)
+        const next=buildFrame(b)
+        sameSpot(arrival.ball,next.ball)
+        for(const side of ['attack','defense']){
+          next[side].forEach((actor,i)=>sameSpot(actor.p,arrival[side][i].p))
+        }
+        visit(b)
+      }
+    }
+  }
+  for(const level of levels)for(const variant of [0,1])for(let seed=0;seed<6;seed++){
+    visit(newBuild(seed,variant,level))
+  }
+  assert.deepEqual(count,{1:252,3:252,4:252})
+})
+
+test('Defenders leave a way through, punish marked runs and tackle on timeout',()=>{
+  const outcomes=new Set()
+  for(const level of levels)for(let seed=0;seed<6;seed++){
+    const b=newBuild(seed,0,level)
+    b.selected=b.routes.findIndex(r=>!r.open)
+    playRoute(b)
+    const m=b.move
+    assert.ok(m.intercept)
+    playRoute(b)
+    assert.equal(b.move,m)
+    assert.equal(advanceBuild(b,m.duration),'lost')
+    assert.equal(advanceBuild(b,.1),undefined)
+    const frame=buildFrame(b)
+    sameSpot(frame.ball,frame.defense[m.intercept.actor].p)
+    outcomes.add(b.lost)
+
+    const idle=newBuild(seed,0,level)
+    while(idle.age+.05<idle.total){
+      assert.ok(idle.routes.some(r=>r.open))
+      advanceBuild(idle,.05)
+    }
+    assert.equal(advanceBuild(idle,.06),'move')
+    assert.equal(advanceBuild(idle,1),'lost')
+    assert.equal(idle.lost,'Tackled')
+  }
+  assert.deepEqual(outcomes,new Set(['Tackled','Intercepted']))
+})
+
+test('Changing level preserves the clock fraction, positions and any pass in flight',()=>{
+  const b=newBuild()
+  advanceBuild(b,1.53)
+  const share=b.age/b.total,defense=b.defense
+  setBuildLevel(b,'Elite')
+  near(b.age/b.total,share)
+  b.defense.forEach((p,i)=>sameSpot(p,defense[i]))
+  b.selected=b.routes.findIndex(r=>r.open)
+  playRoute(b)
+  advanceBuild(b,.4)
+  const moving=buildFrame(b)
+  setLevel({stage:'build',build:b,c:{}},'Normal')
+  assert.deepEqual(buildFrame(b),moving)
+  assert.equal(advanceBuild(b,b.move.duration),'phase')
+  assert.equal(b.level,'Normal')
+})
+
+test('Clean exchanges earn time only for the final strike',()=>{
+  function run(delay){
+    const b=newBuild()
+    while(b.mode==='choose'){
+      advanceBuild(b,delay*b.total)
+      const best=Math.max(...b.routes.map(r=>r.quality))
+      b.selected=b.routes.findIndex(r=>r.quality===best)
+      playRoute(b)
+      advanceBuild(b,b.move.duration)
+    }
+    return b.extra
+  }
+  const extra=run(0)
+  assert.ok(extra>run(.9))
+  for(const finish of [1,3,4]){
+    const standard=createPlay(finish,0),earned=createPlay(finish,0,0,'Pro',0,extra)
+    if(finish!==4){
+      near(standard.total,earned.total)
+      receivePass(standard)
+      receivePass(earned)
+    }
+    near(earned.total-standard.total,extra)
+  }
+})

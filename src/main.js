@@ -1,3 +1,4 @@
+import {newBuild,playRoute,advanceBuild} from './buildup.js'
 import {bindTouch} from './touch.js'
 import {mobile,portrait,phoneMenu,installPhone,phoneHud,button} from './mobile.js'
 import {fixtures,newSeason,finishMatch,seasonStatus,TARGET} from './season.js'
@@ -30,7 +31,9 @@ let suspendedMatch=null,lessonReturn=null,welcome=false
 let touch
 const held=new Map()
 const arrow=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown']
-const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','KeyK','KeyB','Escape',...types.map((_,i)=>'Digit'+(i+1))]
+const drills=[...types,'Build-up']
+const buildDrill=drills.length-1,levelRow=drills.length+2,competitionRow=levelRow+1
+const allowed=[...arrow,'KeyA','KeyD','KeyW','KeyS','Space','Enter','NumpadEnter','KeyM','KeyR','KeyN','KeyC','KeyV','KeyX','KeyF','KeyH','KeyT','KeyP','KeyK','KeyB','Escape',...drills.map((_,i)=>'Digit'+(i+1))]
 const canRetry=()=>isPractice()||match.retries>0
 const pad=n=>String(n).padStart(2,'0')
 const isPractice=()=>practice>=0
@@ -59,9 +62,16 @@ function message(t){
   clearTimeout(notice);text('toast',t);show('toast',true)
   notice=setTimeout(()=>show('toast',false),1350)
 }
-function setup(type=typeNow(),variation=isPractice()?seed:survival?match.round:(match.round+career.cups*2+(match.index===5?1:0))%6){
+function setup(type=typeNow(),variation=isPractice()?seed:survival?match.round:(match.round+career.cups*2+(match.index===5?1:0))%6,finish=null){
   held.clear()
-  s=createPlay(type,variation,isPractice()?0:min(2,match.round),sessionLevel,career.habit)
+  const build=!finish&&(isPractice()?type===buildDrill:survival&&(type===3||type===4))
+  s=createPlay(build?4:type,variation,isPractice()?0:min(2,match.round),sessionLevel,career.habit,finish?.extra)
+  if(build){
+    s.build=newBuild(variation,type===4?1:0,sessionLevel)
+    s.stage='build'
+    s.active=true
+  }
+  s.fromBuild=build||!!finish
   dress()
   s.cam=cam
   if(type===4||s.c.pass)s.active=true
@@ -175,6 +185,7 @@ function duelHud(){
 }
 function refresh(){
   const {stage,c,pass,r}=s,pr=isPractice(),start=stage==='setup',aim=stage==='aim',finished=stage==='result'
+  const building=stage==='build'
   const golden=match.index===5
   const score=pr?Number(s.counted&&r?.type==='Goal'):homeNow()
   const game=survival&&fixture(), inLeague=survival&&!pr
@@ -195,10 +206,12 @@ function refresh(){
     text('stakes',matchStakes(status,game,score,match.index+Number(!!s.counted)))
     show('stakes',!welcome)
   }
-  text('chance',s.lesson?'Tutorial':pr?'Practice   /   '+pad(c.type+1):golden?'Deciding penalty':'Chance  '+pad(match.index+1)+'  /  05')
+  text('chance',s.lesson?'Tutorial':pr?'Practice   /   '+pad(practice+1):golden?'Deciding penalty':'Chance  '+pad(match.index+1)+'  /  05')
   text('type',start?types[c.type]:stage==='serve'?'Incoming':pass?(pass.loft?'Header':'Volley'):types[c.type])
   text('metres',round(start?pass.range:hypot(s.a.z,s.a.x))+' m')
-  show('mode',aim||start||stage==='serve')
+  show('mode',aim||start||stage==='serve'||building&&s.build.mode==='choose')
+  show('buildPanel',building)
+  $('hud').classList.toggle('building',building)
   show('welcome',welcome)
   show('cupExit',pr)
   show('targetPanel',start);show('meter',!welcome&&(start||aim&&s.lesson?.step!==1))
@@ -228,10 +241,90 @@ function refresh(){
       (canRetry()?hint('R',pr?'Retry':'Retry · 1 left'):'')+(s.shot?hint('V','Replay'):'')
   $('hints').innerHTML=hints
   $('rightHints').innerHTML=(aim&&c.type===0?hint('T','Tutorial'):'')+((aim||start)?hint('X','Difficulty'):'')+hint('C','Camera')+hint('Esc','Menu')
+  if(building){
+    text('type',s.build.title)
+    text('chance',pr?'Practice  /  07':'Chance  '+pad(match.index+1)+'  /  05')
+    show('clock',s.build.mode==='choose')
+    text('clockCaption','Decide')
+    show('footer',s.build.mode==='choose')
+    $('hints').innerHTML=hint('← ↑ →','Choose a lane')+hint('Space','Tap to play')
+    $('rightHints').innerHTML=hint('C','Camera')+hint('Esc','Menu')
+  }
   if(s.lesson)lessonHud()
   if(mobile)phoneHud(s,{welcome,practice:pr,retry:canRetry(),lessonReturn})
+  if(building)buildHud()
   styleKeys()
   gauges()
+}
+const choices=Array.from($('buildRoutes').children)
+function chooseLane(index){
+  if(s.stage!=='build'||s.build.mode!=='choose')return
+  if(s.build.selected!==index)sound.play('tick')
+  s.build.selected=index
+  buildHud()
+}
+choices.forEach((el,index)=>el.addEventListener('click',()=>{
+  el.blur()
+  sound.unlock()
+  chooseLane(index)
+}))
+function buildHud(){
+  const b=s.build,panel=$('buildPanel'),playing=b.mode==='move'
+  if(panel.dataset.state!==b.mode)panel.dataset.state=b.mode
+  if(panel.dataset.phase!==String(b.phase+1))panel.dataset.phase=b.phase+1
+  if(panel.dataset.count!==String(b.count))panel.dataset.count=b.count
+  text('buildCount','Phase '+(b.phase+1)+' / '+b.count)
+  text('metres',round(hypot(b.attack[b.carrier].x,b.attack[b.carrier].z))+' m')
+  if(playing){
+    const r=b.move.route
+    text('buildCall',b.move.intercept?'Under pressure':r.name)
+    const action=b.move.intercept?'':r.finish===3?'Prepare to cross':r.finish===1?'Prepare to volley':r.finish===4?'Prepare to shoot':''
+    text('buildNote',action+(b.extra?' · +'+b.extra.toFixed(1)+'s to finish':''))
+    return
+  }
+  const left=b.total-b.age
+  text('seconds',left.toFixed(1))
+  $('clock').classList.toggle('urgent',left<1.5)
+  $('clockFill').style.transform='scaleX('+left/b.total+')'
+  const current=b.routes[b.selected]
+  const type=current.kind==='dribble'?'Dribble':'Pass'
+  text('buildHelp',current.open?(mobile?'Choose a lane · Tap '+type:'Choose an open lane'):'Marked · Wait or switch')
+  $('buildHelp').classList.toggle('warn',!current.open)
+  if(mobile){
+    text('actLabel',type)
+    text('actCue','Tap')
+    text('stickCue','Choose')
+  }
+  b.routes.forEach((r,i)=>{
+    const el=choices[i],selected=i===b.selected
+    const cls=(r.open?'open':'closed')+(selected?' selected':'')
+    if(el.className!==cls)el.className=cls
+    if(el.dataset.kind!==r.kind)el.dataset.kind=r.kind
+    const finish=String(r.finish??'')
+    if(el.dataset.finish!==finish)el.dataset.finish=finish
+    if(el.getAttribute('aria-pressed')!==String(selected))el.setAttribute('aria-pressed',String(selected))
+    text('move'+i,r.name)
+    text('zone'+i,r.open?(r.finish===3?'Cross':r.finish===4?'Shoot':r.finish===1?'Volley':'Open'):'Marked')
+  })
+}
+function stepBuild(dt){
+  const b=s.build,before=b.total-b.age,m=b.move
+  const t=m?.t
+  const change=advanceBuild(b,dt)
+  if(m&&t<.22&&m.t>=.22)sound.play('kick',m.route.kind==='dribble'?.2:.52)
+  if(change==='lost'){
+    lose(b.lost,b.tip)
+  }else if(change==='finish'){
+    touch?.reset()
+    setup(m.route.finish,b.seed,b)
+    sound.play('confirm')
+  }else if(change){
+    if(change==='phase')sound.play('confirm')
+    refresh()
+  }else if(b.mode==='choose'){
+    if(before>1.5&&b.total-b.age<=1.5)sound.play('tick')
+    buildHud()
+  }
 }
 function styleKeys(){
   document.querySelectorAll('kbd[data-k]').forEach(n=>n.classList.toggle('down',held.has(n.dataset.k)))
@@ -328,7 +421,7 @@ function lose(type,tip,cut=null){
   s.counted=true;career.streak=0
   if(!isPractice())match.pending=0
   save()
-  sound.play(cut?.actor!=null?'block':'miss')
+  sound.play(cut?.actor!=null||s.build?'block':'miss')
   refresh()
 }
 function timeout(){
@@ -371,6 +464,7 @@ function retry(){
     if(s.stage!=='result'||!canRetry()){message(canRetry()?'Retry after this chance':'No retries left this match');return}
     match.retries--;delete match.pending;save()
   }
+  if(s.fromBuild){setup();return}
   const saved=s.aim,pass=s.pass,seed=s.c.seed,finishedMove=s.shot
   setup(s.c.type,seed)
   if(finishedMove||!s.c.wing){
@@ -470,7 +564,7 @@ function switchCompetition(){
     else refresh()
   }else loadMatch()
   save()
-  if(!post)message(survival?'The Great Escape · B for table':'Cup run · K for United')
+  if(!post)message(survival?(mobile?'The Great Escape':'The Great Escape · B for table'):mobile?'Cup run':'Cup run · K for United')
 }
 function parkCharge(){
   touch?.reset()
@@ -493,9 +587,9 @@ function paintMenu(){
     return
   }
   const mode=survival?'Season':'Cup'
-  const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to '+mode.toLowerCase():survival?'League table':'Cup run',...types,'Difficulty',survival?'Switch to Cup':'The Great Escape']
+  const rows=[isPractice()?'Resume practice':'Resume',isPractice()?'Return to '+mode.toLowerCase():survival?'League table':'Cup run',...drills,'Difficulty',survival?'Switch to Cup':'The Great Escape']
   const stat=(q,name)=>q+' '+name+(q===1?'':'s')
-  let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?(isPractice()?'P':survival?'B':rounds[match.round]):i===8?'‹  '+sessionLevel+'  ›   ·   X':i===9?'K':i-1)+'</span></div>').join('')
+  let body=rows.map((title,i)=>'<div class="menurow '+(i===selected?'active':'')+'"><span>'+title+'</span><span>'+(i===0?'Esc':i===1?(isPractice()?'P':survival?'B':rounds[match.round]):i===levelRow?'‹  '+sessionLevel+'  ›   ·   X':i===competitionRow?'K':i-1)+'</span></div>').join('')
   const keys=[['← →   /   ↑ ↓','Initial aim & height'],['Space','Hold and release in green'],['←   /   →','Curl left or right after release'],['R   /   N','Retry / next practice setup'],['C   /   V','Camera / replay after shot'],['T   /   F','Tutorial / fullscreen'],['M',soundLabel()+' · Press M to '+(career.muted?'unmute':'mute')]]
   let how=[
     'Aim where the shot starts. Release Space in green, then tap ← to bend slightly left or → to bend right. Full curl can send it wide.',
@@ -506,10 +600,11 @@ function paintMenu(){
     'Watch for an open runner. Choose ↑ for a header or ↓ for a volley. Time your cross, then charge again to finish.',
     'Cut across the box with A and D. Shoot before the defenders close in and the keeper narrows the angle.',
     'Hit a marked runner in the box to start a duel. Tap Space or Enter once in each green zone to break free, then charge your finish.',
+    'Start near halfway. Pick an open lane with ← ↑ → and tap Space for each pass or dribble. Orange lanes can be intercepted. Your final choice sets up a cross, a volley or a breakaway.',
     ({Normal:'Normal gives you a longer clock and a wider green band.',Pro:'Pro gives you time to aim. Release in green for a clean strike.',Elite:'Elite has the shortest clocks, tightest timing and strongest keepers.'})[sessionLevel] + ' Use ← → to switch. Each launch starts on Pro.',
     survival?'Play the original knockout tournament with Riverton. Your United season will be saved.':'Take over Manchester United for the last four league matches. Your Cup run will be saved.'
   ][selected]
-  $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Play&nbsp; / &nbsp;Practice 1–6</div>'+body+'</div><div><div class="caption">Keyboard controls</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('↑ ↓','Choose')+hint('Enter',selected===8?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+(survival?stat(career.escapes||0,'escape'):stat(career.cups,'cup'))+'</div></div>'
+  $('panel').innerHTML='<div class="row"><h1>Match menu</h1><div class="wordmark">Final&nbsp;<em>Third</em></div></div><div class="cols"><div><div class="caption">Play&nbsp; / &nbsp;Practice 1–7</div>'+body+'</div><div><div class="caption">Keyboard controls</div>'+keys.map(k=>'<div class="keyline"><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'<p>'+how+'</p></div></div><div class="row bottom"><div class="bar">'+hint('↑ ↓','Choose')+hint('Enter',selected===levelRow?'Resume':'Play')+'</div><div>'+stat(career.goals,'goal')+' &nbsp; · &nbsp; '+stat(career.assists,'assist')+' &nbsp; · &nbsp; '+(survival?stat(career.escapes||0,'escape'):stat(career.cups,'cup'))+'</div></div>'
 }
 function closeMenu(){
   menu=false;held.clear();show('overlay',false);show('hud',true);refresh()
@@ -527,8 +622,8 @@ function difficulty(direction=1){
 }
 function pick(i){
   closeMenu()
-  if(i===0||i===8)return
-  if(i===9){switchCompetition();return}
+  if(i===0||i===levelRow)return
+  if(i===competitionRow){switchCompetition();return}
   if(i===1){
     if(!isPractice()){if(survival)showTable();return}
     practice=-1
@@ -596,7 +691,7 @@ $('soundSwitch').addEventListener('click',()=>{
   $('soundSwitch').blur()
   toggleSound()
 })
-for(const [id,action] of [['kickOff',playMatch],['learnKick',startLesson],['cupExit',playMatch],['lessonSkip',finishLesson]]){
+for(const [id,action] of [['kickOff',playMatch],['tryBuild',()=>press('Digit7')],['learnKick',startLesson],['cupExit',playMatch],['lessonSkip',finishLesson]]){
   $(id).addEventListener('click',()=>{
     $(id).blur()
     sound.unlock()
@@ -675,9 +770,16 @@ function press(k,target){
   if(post){if(go)closePost();return}
   if(menu){
     if(mobile&&k==='KeyC'){cam=1-cam;s.cam=cam;paintMenu();return}
-    if(k==='KeyX'||selected===8&&['ArrowRight','ArrowLeft'].includes(k)){selected=8;difficulty(k==='ArrowLeft'?-1:1);return}
-    if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?9:1))%10;paintMenu();sound.play('tick')}
+    if(k==='KeyX'||selected===levelRow&&['ArrowRight','ArrowLeft'].includes(k)){selected=levelRow;difficulty(k==='ArrowLeft'?-1:1);return}
+    if(arrow.includes(k)){selected=(selected+(['ArrowUp','ArrowLeft'].includes(k)?competitionRow:1))%(competitionRow+1);paintMenu();sound.play('tick')}
     if(go)pick(selected)
+    return
+  }
+  if(s.stage==='build'&&(go||arrow.includes(k))){
+    if(s.build.mode==='choose'){
+      if(go){playRoute(s.build);held.clear();refresh()}
+      else chooseLane(k==='ArrowLeft'?0:k==='ArrowRight'?2:1)
+    }
     return
   }
   if(s.stage==='duel'){
@@ -742,6 +844,7 @@ function release(k){
 }
 function step(dt){
   if(s.stage==='result'){s.celebration+=dt;return}
+  if(s.stage==='build'){stepBuild(dt);return}
   s.move=max(0,s.move-dt*5.3)
   if(s.stage==='aim'||s.stage==='setup'){
     for(let [k,time] of held){
@@ -827,7 +930,7 @@ function interrupt(){
     if(s.charge>=0){s.charge=-1;refresh()}
     styleKeys();return
   }
-  if(!menu&&!post&&(s.spin?.open||s.stage==='serve'||s.stage==='duel'||s.active&&['aim','setup'].includes(s.stage)))openMenu()
+  if(!menu&&!post&&(s.stage==='build'||s.spin?.open||s.stage==='serve'||s.stage==='duel'||s.active&&['aim','setup'].includes(s.stage)))openMenu()
   parkCharge()
   styleKeys()
 }
@@ -841,7 +944,7 @@ if(mobile){
   // Some mobile browsers only grant media activation at the end of a tap.
   window.addEventListener('pointerup',()=>sound.unlock(),{once:true})
   touch=bindTouch({press,release,cancel:interrupt,state:()=>({
-    stage:s?.stage,type:s?.c.type,spin:!!s?.spin?.open&&!s.replay,
+    stage:s?.stage,choosing:s?.build?.mode==='choose',type:s?.c.type,spin:!!s?.spin?.open&&!s.replay,
     lesson:s?.lesson?.step||0,duel:s?.duel?.status==='playing',
     blocked:!s||welcome||menu||!!post||portrait()
   })})

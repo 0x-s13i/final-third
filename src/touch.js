@@ -6,6 +6,7 @@ export function bindTouch({press,release,cancel,state}){
   let pad=null
 
   function phase(s){
+    if(s.stage==='build')return s.choosing?'route':'wait'
     if(s.spin)return 'curl'
     if(s.lesson===2)return 'lesson'
     if(s.stage==='setup')return 'delivery'
@@ -28,6 +29,7 @@ export function bindTouch({press,release,cancel,state}){
     // Keep the physical direction latched. A stick already pushed left
     // when the shot leaves cannot add left curl until it returns to centre.
     stop(pad.x);stop(pad.y)
+    if(mode==='route'&&pad.lane)press(pad.lane)
   }
   function axisInput(axis,value,other,negative,positive){
     // Hysteresis near centre and diagonals keeps a small wobble from
@@ -54,6 +56,15 @@ export function bindTouch({press,release,cancel,state}){
     const length=Math.hypot(x,y)
     const scale=Math.min(radius,travel/(length||1))
     nub.style.transform='translate('+(x*scale)+'px,'+(y*scale)+'px)'
+    // Use one direction at a time for the three lanes. Keep a little
+    // tolerance at the diagonals so a wobble cannot override a wing pass.
+    if(state().stage==='build'){
+      const vertical=Math.abs(y)>Math.abs(x)*(pad.lane==='ArrowUp'?.88:1.12)
+      const lane=length<.18?null:vertical?'ArrowUp':x<0?'ArrowLeft':'ArrowRight'
+      if(pad.lane!==lane&&lane&&pad.mode==='route')press(lane)
+      pad.lane=lane
+      return
+    }
     axisInput(pad.x,x,y,'ArrowLeft','ArrowRight')
     if(pad)axisInput(pad.y,y,x,'ArrowUp','ArrowDown')
   }

@@ -296,6 +296,60 @@ h2{font-size:1.72em}
   #panel.campaign .wordmark{display:none}
 }
 MOBILE_CSS
+/* The lower third follows the current ball carrier. Direction, colour and
+   text identify the same three routes as the markings on the pitch. */
+#buildPanel{position:absolute;bottom:12.4vh;left:50%;width:38em;max-width:49vw;transform:translateX(-50%);text-shadow:none}
+.buildHead,#buildRoutes{display:flex;align-items:center;gap:.52em}
+.buildHead{justify-content:space-between;margin-bottom:.54em;text-shadow:0 2px 6px #03111f,0 1px 2px #000}
+.buildHead b{font-size:.88em;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+#buildHelp{font-size:.99em}
+#buildHelp.warn{color:#ffc2a6}
+#buildRoutes button{color:white;flex:1;min-width:0;display:grid;grid-template-columns:1.8em auto;gap:.16em .42em;align-items:center;line-height:1.1;padding:.7em .66em .76em;border:1px solid #ffffff52;border-radius:5px;font:700 1em/1.13 Barlow,sans-serif;text-align:left;background:#061127ed;box-shadow:0 4px 16px #0003;white-space:nowrap;cursor:pointer;pointer-events:auto}
+#buildRoutes button span{display:grid;place-items:center;grid-row:span 2;background:#ffffff1e;aspect-ratio:1;border-radius:50%;font:700 1.2em/1 Arial,sans-serif}
+#buildRoutes button small{font-size:.72em;letter-spacing:.1em;text-transform:uppercase}
+#buildRoutes button.closed{border-color:#ff996a88;color:#ffab83}
+#buildRoutes button.selected{background:var(--green);color:var(--navy);border-color:#efffb2}
+#buildRoutes button.selected span{background:var(--navy);color:white}
+#buildRoutes button.selected.closed{background:#ff996a;border-color:#ffdabb}
+#playingMove{display:none}
+#buildPanel[data-state=move]{bottom:6vh;width:auto}
+#buildPanel[data-state=move] .buildHead,#buildPanel[data-state=move] #buildRoutes{display:none}
+#buildPanel[data-state=move] #playingMove{display:flex;align-items:center;gap:.85em;white-space:nowrap;background:#061122eb;border-radius:4px;padding:.57em 1.04em}
+#buildCall{color:var(--green);font:italic 800 1.45em/1 Match,sans-serif;text-transform:uppercase}
+#buildNote:empty{display:none}
+.touch #hud.building #toast{top:auto;bottom:26%;white-space:nowrap;font-size:.88em}
+.touch #buildNote{font-size:.96em}
+.touch #buildPanel[data-state=move] #playingMove{max-width:78vw}
+#hud.building #mode .title{font-size:min(3.8vw,7vh)}
+#hud.building #mode .small{font-size:.74em}
+#hud #welcome .actions{gap:.46em}
+#hud #welcome .actions button{padding-inline:.48em;gap:.4em}
+#hud #welcome .actions button:first-child{flex:1.24}
+@media(max-width:1000px){#buildPanel{font-size:1.2vw}}
+html.touch #buildPanel{bottom:var(--bottom);font-size:clamp(10px,min(1.57vw,3.17dvh),17px);width:52vw;max-width:none}
+.touch #buildPanel[data-state=move]{width:auto;bottom:calc(var(--bottom) + 1.5dvh)}
+.touch #buildRoutes{gap:.35em}
+.touch #buildRoutes button{min-height:44px;padding:.43em .44em;grid-template-columns:1.48em auto;gap:.12em .36em}
+.touch #buildRoutes button small{font-size:.78em}
+.touch .buildHead{margin-bottom:.4em}
+.touch #hud.building #mode .title{font-size:1.45em}
+.touch #hud.building #mode .small{display:none}
+.touch #panel.phoneMenu .phoneTips{gap:.65em}
+.touch .phoneTips span{margin-right:auto}
+.touch #panel.phoneMenu .phoneTips button{padding-inline:.9em;white-space:nowrap}
+@media(max-width:720px){
+  .touch #buildRoutes button{grid-template-columns:auto;text-align:center;justify-items:center;position:relative;gap:1px;padding:.48em .11em}
+  .touch #buildRoutes button span{grid-row:auto;position:absolute;top:-.65em;left:0;background:var(--navy);color:white;border:1px solid #fffa;font-size:1em;width:1.5em}
+  .touch .buildHead{margin:0 0 .73em}
+  .touch #buildRoutes button b{font-size:1.02em;align-self:end}
+  .touch #buildRoutes button small{align-self:start}
+  .touch #hud #welcome .actions button{font-size:1.06em}
+  .touch #overlay #panel .phoneTips button{padding-inline:.55em}
+}
+@media(max-height:310px){
+  .touch #buildRoutes button{min-height:37px}
+  .touch #buildPanel .buildHead{margin-bottom:.25em}
+}
 </style>
 </head><body>
 <section id="rotate" class="phone full" hidden>
@@ -347,6 +401,7 @@ MOBILE_CSS
 <p class="primer">Five chances per match. Win for 3 points, draw for 1. Reach <strong>37 points</strong> to stay up.</p>
 <div class="actions">
 <button id="kickOff" class="navAction primary" type="button" aria-keyshortcuts="Enter Space P"><kbd>ENTER</kbd> Kick off</button>
+<button id="tryBuild" class="navAction" type="button" aria-keyshortcuts="7"><kbd>7</kbd> Build-up</button>
 <button id="learnKick" class="navAction" type="button" aria-keyshortcuts="T"><kbd>T</kbd> Tutorial</button>
 </div>
 <div class="quickGuide">Arrows to aim &nbsp; · &nbsp; Release Space in green &nbsp; · &nbsp; ← → to curl</div>
@@ -376,6 +431,15 @@ MOBILE_CSS
 <div id="mode"><div class="small"><span id="chance"></span>
 <div id="distance"><svg viewBox="0 0 36 26" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M3 23V5H30V23M30 5L34 12V23H30M3 23L8 19H30M8 19V6"/><path stroke-width=".8" opacity=".7" d="M14 6V20M19 6V20M24 6V20M8 10H30M8 15H30"/></svg><span id="metres"></span></div></div><div class="matchline"><div class="title" id="type"></div></div>
 </div>
+<section id="buildPanel" aria-label="Build-up play" hidden>
+<div class="buildHead"><b id="buildCount"></b><span id="buildHelp"></span></div>
+<div id="buildRoutes">
+<button type="button"><span>←</span><b id="move0"></b><small id="zone0"></small></button>
+<button type="button"><span>↑</span><b id="move1"></b><small id="zone1"></small></button>
+<button type="button"><span>→</span><b id="move2"></b><small id="zone2"></small></button>
+</div>
+<div id="playingMove"><b id="buildCall"></b><span id="buildNote"></span></div>
+</section>
 <div id="meter">
 <div class="gaugeHead"><span id="powerLabel">Power</span><b class="num" id="powerNum">0%</b></div>
 <div class="track"><div id="powerBar"></div><div id="sweet"></div><span id="needle"></span></div>

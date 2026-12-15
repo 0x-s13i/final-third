@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict')
 const play = require('./test-browser.cjs')
+const followBuild = require('./test-buildup.cjs')
 
 // Inputs are the chance, signed horizontal aim taps, charge frames, curl
 // frames and vertical aim taps. A weak attempt lets us shape the league race.
@@ -72,6 +73,12 @@ async function run(page, {errors, advance, visible, shoot, curl, text, tap, scor
     assert.equal((await read()).season.retries, 1)
     for (const [index, [kind, x = 0, frames = 1, spin = 0, y = 0]] of shots.entries()) {
       await score(home, away)
+      if (kind === 'cross' || kind === 'breakaway') {
+        await followBuild(page, visible, kind)
+        await visible('#meter')
+        await score(home, away)
+        assert.equal((await read()).season.index, index)
+      }
       assert.equal(await text('#chance'), 'chance 0' + (index + 1) + ' / 05')
       if (round === 3 && index === 0) assert.match(await text('#stakes'), /3 goals to stay up/)
       await visible('#meter')

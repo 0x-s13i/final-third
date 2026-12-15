@@ -2,6 +2,7 @@ import * as T from 'three'
 import {lensPass} from './lens.js'
 import {createStadium} from './stadium.js'
 import {createPlayer} from './players.js'
+import {createAttackView} from './attackView.js'
 import {makeGoal, football, blob} from './objects.js'
 import {shotPath,point,blend,mix,clamp,ease,rebound,defPos} from './football.js'
 const {min,max,abs,cos,sin,hypot,atan2,PI}=Math
@@ -96,6 +97,7 @@ export function createView(mobile=false){
   // In the league the No.10 always makes the selected run. The winger
   // delivers from the flag, while the other forward takes the spare lane.
   const near=[squad[2],squad[0],squad[1]],far=[squad[2],squad[1],squad[0]]
+  const early=[squad[0],squad[2],squad[1]]
   const defense=[4,8,5,3,6,11,15,22].map((n,i)=>person('defender',n,['RIOS','ADAMS','CARR','LEE','YOUNG','DEAN','REIS','WILSON'][i],i===0?12:i===1?11:(i+1)%7))
   const keeper=person('keeper',1,'SANTOS',6)
   let clock=0,w,h,dpr
@@ -293,12 +295,15 @@ export function createView(mobile=false){
     g.stroke();dot({x:0,y:0},2.4*size,'white')
     g.restore()
   }
+  const buildup=createAttackView({camera,scene,compose,screen,g,squad,defense,keeper,ball,shadow,net,mobile})
   function draw(s,dt){
     if(innerWidth!==w||innerHeight!==h)resize()
     clock+=dt
     let {c,pass,shot,r,a}=s
     opponent=c.season?(c.opponent||'EVE'):null
-    ground.update(clock,opponent)
+    ground.update(clock,opponent,!!s.build)
+    if(s.build)return buildup.draw(s,dt,w,h)
+    buildup.hide()
     if(pass?.cut)a={...pass.runEnd[pass.receiver],y:pass.loft?1.86:.74}
     let t=shot?s.t:-s.wind
     const failure=s.loss
@@ -307,7 +312,9 @@ export function createView(mobile=false){
     let passTime=!pass?0:s.pt+clamp((t+s.wind)/s.wind)*(pass.duration-s.pt)
     const pp=pass?clamp(passTime/pass.duration):0,air=!!pass,head=air&&pass.loft
     let shooter=c.pass?pass.receiver+1:0,passer=c.pass?0:2
-    const players=c.season&&c.pass?(pass.receiver?far:near):squad
+    // In a build-up, keep No.9 on early crosses and No.7 on overlaps,
+    // even in Cup practice. No.10 continues into the box to finish.
+    const players=s.fromBuild&&c.type===1?early:(c.season||s.fromBuild)&&c.pass?(pass.receiver?far:near):squad
     const runT=clamp((t+s.wind)/(s.wind-.13))
     let made=r&&r.type==='Goal',elapsed=shot?t-r.t:-1
     // Let the scorer begin the fist pump as the camera cuts back. Teammates
