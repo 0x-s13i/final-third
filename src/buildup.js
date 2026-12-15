@@ -1,6 +1,6 @@
 // All build-up positions are in the same field metres as the finishes.
-// The three lanes lead to the striker, an overlapping winger or an early
-// delivery from the opposite wing. Ownership persists from pass to pass.
+// A winger who keeps the ball down the line also delivers the cross.
+// An early ball for a volley only comes from a different player.
 import {point,blend,clamp,ease,makeChance} from './football.js'
 
 const {min,max,hypot,cos,PI}=Math
@@ -45,11 +45,15 @@ function startPhase(b,base,carrier,previous){
 
 function option(b,to){
   const last=b.phase===b.count-1,carry=b.carrier===to
-  let p,finish=null
+  let p,finish=null,finishSeed=b.seed
   const sign=to===0?0:to===1?-b.side:b.side
   if(last){
-    finish=[4,1,3][to]
-    const chance=makeChance(finish,b.seed)
+    // Keep the same winger and side through the cut to the box. Pairs of
+    // chance seeds have the same depth on opposite sides of the pitch.
+    const crosser=b.carrier||2
+    finish=to===0?4:to===crosser?3:1
+    if(to&&crosser===1)finishSeed=b.seed^1
+    const chance=makeChance(finish,finishSeed)
     const receiver=chance.wing||chance.origin
     p=spot(receiver.x,receiver.z)
   }else{
@@ -59,13 +63,13 @@ function option(b,to){
   }
   const kind=carry?'dribble':to===0?'through':last||b.carrier!==0?'wide':'pass'
   let name
-  if(last)name=to===0?(carry?'Dribble':'Through ball'):to===1?'Early cross':carry?'Down the line':'Overlap'
+  if(last)name=to===0?(carry?'Dribble':'Through ball'):finish===1?'Set up volley':carry?'Down the line':'Overlap'
   else if(carry)name='Dribble'
   else if(b.previous===to)name='Return pass'
   else if(kind==='wide')name='Switch play'
   else if(!to)name='Through ball'
   else name=b.phase===0?'Pass':'Overlap'
-  return {p,to,kind,name,finish}
+  return {p,to,kind,name,finish,finishSeed}
 }
 
 // Each marker shuttles across the path to the receiver. A marker who can
@@ -80,7 +84,10 @@ function updatePositions(b){
   for(let i=0;i<routes.length;i++){
     const r=routes[i],d=distance(from,r.p)
     const carry=r.kind==='dribble'
-    const line=blend(from,r.p,carry?.63:.71)
+    // Meet the first pass and the final through ball higher up the lane,
+    // clear of the supporting runner who's already moving into space.
+    const stepUp=r.kind==='pass'&&b.phase===0||r.finish===4
+    const line=blend(from,r.p,carry?.63:stepUp?.5:.71)
     const swing=(b.style===2?-1:1)*b.beat+(i-b.press)/3
     const gap=.32+2.1*(1-cos(2*PI*swing))
     const sign=i===0?-1:i===2?1:b.side
@@ -129,17 +136,22 @@ function matchMarkers(old,targets){
   return order
 }
 
-function teammates(b,route){
+function teammates(b,route,chance){
   const z=b.depths[b.phase+1]
   if(z!=null){
     const out=[]
     for(const r of b.routes)out[r.to]=r===route?r.p:behind(r.p,r.to===0?-2.7:-1.2)
     return out
   }
-  // Arrive at exactly the location of the existing delivery or shot.
-  const {side,seed}=b
-  const box=[spot(side*2,13+Math.floor(seed/2)),spot(-side*6.8,11),spot(side*9,15)]
+  const {s,origin,runners}=chance
+  if(!chance.wing)return [route.p,runners[0],spot(s*9,15)]
+  // No.10 runs into the box. The spare winger makes the other run,
+  // whichever flank supplied the ball. Stage them just behind their
+  // targets to meet the runners as they begin to move in the cross view.
+  const box=[]
   box[route.to]=route.p
+  box[0]=behind(chance.pass?runners[0]:origin,chance.pass?2.27:1.74)
+  box[3-route.to]=behind(runners[chance.pass?1:0],chance.pass?2.55:1.74)
   return box
 }
 
@@ -166,7 +178,8 @@ export function playRoute(b,timeout=false){
     // Quick, well-separated exchanges leave the last defender less
     // time to recover. Carry the earned space into the finishing clock.
     b.room+=route.quality*(1-b.age/b.total)
-    attack=teammates(b,route)
+    const chance=route.finish==null?null:makeChance(route.finish,route.finishSeed)
+    attack=teammates(b,route,chance)
     if(route.finish==null){
       next={...b,phase:b.phase+1}
       startPhase(next,attack,route.to,b.carrier)
@@ -175,7 +188,6 @@ export function playRoute(b,timeout=false){
       defense=next.defense
     }else{
       b.extra=Math.round(8*b.room/b.count)/10
-      const chance=makeChance(route.finish,b.seed)
       defense=b.defense.map((p,i)=>{
         const mark=chance.defenders[i]
         return mark?spot(mark.x,mark.z):behind(p,-2.7)

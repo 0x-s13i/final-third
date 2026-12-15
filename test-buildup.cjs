@@ -52,17 +52,40 @@ async function run(page, {errors, advance, visible, shoot, tap, text, score, isV
     assert.equal(await text('#powerNum'), '0%')
     assert.equal(await isVisible(panel), false)
     if (finish === 'cross') {
-      await tap('ArrowLeft')
+      await tap('ArrowRight')
       assert.match(await text('#delivery'), /far post.*volley/)
       await shoot(16)
       await visible('#meter')
       assert.equal(await text('#type'), 'volley')
     }
-    await tap('ArrowLeft', 29)
+    await tap('ArrowRight', 29)
     await shoot(13)
     assert.equal(await text('#outcome'), 'goal!')
     await tap('n')
   }
+  // From halfway, feed each winger and keep carrying on that flank. The
+  // same player should be waiting for a manual delivery on the correct side.
+  for (const wing of [0, 2]) {
+    await tap('7')
+    for (let n = 1; n <= 3; n++) {
+      const lane = phase(n) + ' ' + route(wing) + '.open'
+      await visible(lane)
+      if (n > 1) assert.equal(await page.$eval(lane, el => el.dataset.kind), 'dribble')
+      if (n === 3) assert.match(await text(lane), /down the line.*cross/)
+      await tap(keys[wing])
+      await tap('Space')
+    }
+    await visible('#meter')
+    assert.equal(await text('#type'), 'cross')
+    assert.equal(await text('#powerNum'), '0%')
+    await tap(keys[2-wing])
+    await tap('ArrowUp')
+    assert.match(await text('#delivery'), /far post.*header/)
+    await shoot(17)
+    await visible('#meter')
+    assert.equal(await text('#type'), 'header')
+  }
+  console.log('PASS — either winger can dribble down the line, aim a cross and deliver a far-post header')
   await tap('p')
   await score(0, 1)
   assert.equal((await read()).season.index, 0)

@@ -139,6 +139,7 @@ function marker(g,p,r,i,color,active){
 
 export function createAttackView({camera,scene,compose,screen,g,squad,defense,keeper,ball,shadow,net,mobile}){
   let tracking,previous,indicators
+  const markers=[]
   function hide(){
     if(!previous)return
     previous=null
@@ -219,9 +220,13 @@ export function createAttackView({camera,scene,compose,screen,g,squad,defense,ke
       const edge=target.x<w*.38||target.x>w*.72
       const margin=h*(mobile&&edge?.32:.235)
       target.y=max(margin,target.y-r*2.65)
+      markers[i]={x:target.x,y:target.y,r:Math.max(21,r*1.6)}
       marker(g,target,r,i,shade(route,active),active)
     })
     g.restore()
   }
-  return {draw,hide}
+  function laneAt(x,y){
+    return markers.findIndex(p=>hypot(x-p.x,y-p.y)<=p.r)
+  }
+  return {draw,hide,laneAt}
 }

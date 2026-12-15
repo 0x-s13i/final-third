@@ -98,6 +98,14 @@ export function createView(mobile=false){
   // delivers from the flag, while the other forward takes the spare lane.
   const near=[squad[2],squad[0],squad[1]],far=[squad[2],squad[1],squad[0]]
   const early=[squad[0],squad[2],squad[1]]
+  const nearNine=[squad[1],squad[0],squad[2]],farNine=[squad[1],squad[2],squad[0]]
+  function lineup(s){
+    const {c,pass,buildWing}=s
+    if(s.fromBuild&&c.type===1)return buildWing===1?early:squad
+    if(!c.pass||(!c.season&&!s.fromBuild))return squad
+    if(buildWing===1)return pass.receiver?farNine:nearNine
+    return pass.receiver?far:near
+  }
   const defense=[4,8,5,3,6,11,15,22].map((n,i)=>person('defender',n,['RIOS','ADAMS','CARR','LEE','YOUNG','DEAN','REIS','WILSON'][i],i===0?12:i===1?11:(i+1)%7))
   const keeper=person('keeper',1,'SANTOS',6)
   let clock=0,w,h,dpr
@@ -243,6 +251,24 @@ export function createView(mobile=false){
     let vec=v(p).project(camera)
     return {x:(1+vec.x)*w/2,y:(1-vec.y)*h/2,z:vec.z}
   }
+  // Unproject the pointer onto the face of the goal (z = 0). The TV
+  // camera is oblique, so scaling by viewport width alone misses the posts.
+  const ray=new T.Raycaster(),goal=new T.Plane(new T.Vector3(0,0,1),0)
+  const runnerSpots=[]
+  function goalAt(x,y){
+    ray.setFromCamera({x:2*x/w-1,y:1-2*y/h},camera)
+    return ray.ray.intersectPlane(goal,new T.Vector3())
+  }
+  function runnerAt(x,y){
+    let closest=-1,dist=Infinity
+    runnerSpots.forEach(({top,foot},i)=>{
+      const length=max(foot.y-top.y,12)
+      const t=clamp((y-top.y)/length)
+      const gap=hypot(x-mix(top.x,foot.x,t),y-mix(top.y,foot.y,t))
+      if(gap<dist&&gap<max(18,.29*length)){closest=i;dist=gap}
+    })
+    return closest
+  }
   const lime='#d1ff47'
   function dot(p,r,color){
     if(p.z>1||p.z<0)return
@@ -312,9 +338,8 @@ export function createView(mobile=false){
     let passTime=!pass?0:s.pt+clamp((t+s.wind)/s.wind)*(pass.duration-s.pt)
     const pp=pass?clamp(passTime/pass.duration):0,air=!!pass,head=air&&pass.loft
     let shooter=c.pass?pass.receiver+1:0,passer=c.pass?0:2
-    // In a build-up, keep No.9 on early crosses and No.7 on overlaps,
-    // even in Cup practice. No.10 continues into the box to finish.
-    const players=s.fromBuild&&c.type===1?early:(c.season||s.fromBuild)&&c.pass?(pass.receiver?far:near):squad
+    // Keep the delivering winger on his own touchline across the camera cut.
+    const players=lineup(s)
     const runT=clamp((t+s.wind)/(s.wind-.13))
     let made=r&&r.type==='Goal',elapsed=shot?t-r.t:-1
     // Let the scorer begin the fist pump as the camera cuts back. Teammates
@@ -449,6 +474,7 @@ export function createView(mobile=false){
       for(let i=1;i<=2;i++){
         const pp=players[i].root.position
         const at=screen(point(pp.x,2.1+.03*sin(clock*5),pp.z))
+        runnerSpots[i-1]={top:at,foot:screen(pp)}
         let active=i===shooter,d=clamp(h/85,7,18)*(active?1:.8)
         g.save();g.translate(at.x,at.y);g.shadowColor='#001227';g.shadowBlur=3
         g.fillStyle=active?(pass.cut?'#ffad64':lime):'#ffffffb9'
@@ -484,5 +510,5 @@ export function createView(mobile=false){
       }
     }
   }
-  return {draw,renderer}
+  return {draw,renderer,goalAt,runnerAt,laneAt:buildup.laneAt}
 }

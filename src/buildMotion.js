@@ -38,7 +38,7 @@ function jockey(pose,yaw,velocity){
 // Low through balls skip on the grass. A switch to the wing has a longer
 // first hop. Each bounce loses height and settles before the first touch.
 function skip(t,flight,kind){
-  let air=min(flight*.64,kind==='wide'? .88:kind==='through'? .33:.25)
+  let air=min(flight*.64,kind==='switch'?1.95:kind==='wide'? .88:kind==='through'? .33:.25)
   for(let i=0;i<3;i++){
     if(t<=air)return 4.905*t*(air-t)
     t-=air
@@ -66,6 +66,7 @@ function cover(p,start,end,q,from,to,u,clearance){
 
 export function buildFrame(b){
   const m=b.move,r=m?.route,carry=r?.kind==='dribble'
+  const switching=r?.finish===1&&b.carrier!==0&&!m.intercept
   const from=b.attack[b.carrier],origin=toe(from,forward(from))
   const to=m?.attack[r.to],cut=m?.intercept
   const target=!m?origin:cut?point(cut.p.x,radius,cut.p.z):toe(to,forward(to))
@@ -101,6 +102,9 @@ export function buildFrame(b){
       pose.kick=clamp(.58+(t-strike)*.58/strike)
     }
     const pos=blend(start,dest,v)
+    // On a switch, loft the ball over No.10 and curve the passer's run
+    // around him as they attack different posts.
+    if(switching&&passer)pos.z-=.67*sin(PI*v)**2
     const entry=1-ease(u/.19)
     if(pose.shuffle){
       pose.shuffle.weight=entry
@@ -134,10 +138,12 @@ export function buildFrame(b){
       if(cut)ball=blend(ball,target,ease((u-.8)/.2))
       roll=(d*v+push)/radius
     }else if(defender&&!cut){
+      const runs=pressing&&r.kind==='pass'?b.attack:m.attack
       for(let j=0;j<attack.length;j++){
-        cover(pos,p,dest,attack[j].p,b.attack[j],pressing?b.attack[j]:m.attack[j],u,pressing?.5:.79)
+        cover(pos,p,dest,attack[j].p,b.attack[j],runs[j],u,pressing?.63:.79)
       }
-      if(!pressing)cover(pos,p,dest,ball,origin,target,u,.74)
+      // A marker must go around the same shoulder of the dribbler and ball.
+      if(!pressing)cover(pos,p,dest,ball,carry?from:origin,carry?to:target,u,.74)
     }
     return {p:pos,yaw,pose}
   }
@@ -146,7 +152,7 @@ export function buildFrame(b){
     const flight=m.duration-strike,live=max(0,t-strike)
     const u=live/flight,v=u*(1+.17*(1-u))
     ball=blend(origin,target,v)
-    ball.y+=skip(live,flight,r.kind)
+    ball.y+=skip(live,flight,switching?'switch':r.kind)
     roll=distance(origin,target)*v/radius
   }
   const attack=b.attack.map((p,i)=>actor(p,i,false))

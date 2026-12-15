@@ -111,9 +111,11 @@ async function run(page, {errors, advance, visible, shoot, curl, text, tap, scor
   // Play under the clock in practice. Check a resumed charge and the new
   // defensive outcomes, using the same keyboard controls a player uses.
   await tap('1')
-  await tap('a')
   await advance(10)
   assert.equal(await text('#seconds'),'9.7')
+  await tap('a') // WASD now starts the same clock as the arrow keys.
+  await advance(10)
+  assert.equal(await text('#seconds'),'9.2')
   await page.keyboard.down('Space')
   await advance(9)
   await tap('Escape')

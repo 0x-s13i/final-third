@@ -49,8 +49,19 @@ test('All 756 routes lead to playable finishes and carry the ball continuously a
         assert.equal(outcome,'finish')
         assert.equal(advanceBuild(b,.1),undefined)
         assert.ok(b.extra>=0&&b.extra<=.8)
-        const {c}=createPlay(r.finish,b.seed,0,b.level)
+        const {c,stage}=createPlay(r.finish,r.finishSeed,0,b.level)
         sameSpot(arrival.attack[r.to].p,c.wing||c.origin)
+        if(r.to){
+          assert.equal(Math.sign(c.wing.x),index===0?-1:1)
+          if(r.to===b.carrier){
+            assert.equal(r.name,'Down the line')
+            assert.equal(r.finish,3)
+            assert.equal(stage,'setup')
+          }else if(r.finish===1){
+            assert.equal(r.name,'Set up volley')
+            assert.equal(stage,'serve')
+          }
+        }
         count[r.finish]++
       }else{
         assert.equal(outcome,'phase')
@@ -68,6 +79,29 @@ test('All 756 routes lead to playable finishes and carry the ball continuously a
     visit(newBuild(seed,variant,level))
   }
   assert.deepEqual(count,{1:252,3:252,4:252})
+})
+
+test('Staying wide on either wing gives the same player full control of the cross',()=>{
+  for(let seed=0;seed<6;seed++)for(const side of [-1,1]){
+    const b=newBuild(seed)
+    while(b.mode==='choose'){
+      b.selected=side<0?0:2
+      const lane=b.routes[b.selected]
+      while(!lane.open&&b.age<3)advanceBuild(b,.05)
+      assert.ok(lane.open)
+      if(b.phase>0)assert.equal(lane.kind,'dribble')
+      playRoute(b)
+      advanceBuild(b,b.move.duration)
+    }
+    const r=b.move.route
+    assert.equal(r.to,b.carrier)
+    assert.equal(r.name,'Down the line')
+    const cross=createPlay(r.finish,r.finishSeed)
+    assert.equal(cross.stage,'setup')
+    assert.equal(cross.c.s,side)
+    assert.equal(cross.c.runners.length,2)
+    sameSpot(cross.pass.a,r.p)
+  }
 })
 
 test('Defenders leave a way through, punish marked runs and tackle on timeout',()=>{

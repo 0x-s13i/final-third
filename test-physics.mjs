@@ -442,7 +442,6 @@ test('Both corner runners can beat their marker for headers and volleys on every
 
 test('Winning a marker cannot rescue a wayward corner, another interception or a keeper claim',()=>{
   for(const [type,opts,actor] of [
-    [CROSS,{serviceTime:1.25},0],
     [CORNER,{serviceTime:.85,loft:false,passPower:.825},0], // Beyond the runner
     [CORNER,{serviceTime:1.95,loft:false},2], // Covering defender
     [CORNER,{serviceTime:.95,receiver:1,loft:false},0], // Wrong marker

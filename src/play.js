@@ -90,8 +90,8 @@ export function crossPlan(s,power){
   const a=c.wing,side=c.s,corner=c.type===5
   const phase=age*2.16*(1-.42*c.assist)+c.seed*1.47+(.18*c.round)+(corner?1.28:0)
   const lane=i=>phase+i*3.09
-  const runEnd=c.runners.map((p,i)=>point(p.x+side*.64*cos(lane(i)*.9),0,p.z+.87*sin(lane(i)*.79)))
-  let target=runEnd[receiver]
+  const runs=c.runners.map((p,i)=>point(p.x+side*.64*cos(lane(i)*.9),0,p.z+.87*sin(lane(i)*.79)))
+  const target=runs[receiver]
   const quality=release(s,power)
   const range=hypot(target.x-a.x,target.z-a.z)
   const bias=clamp(quality.error*(1.61-.52*c.assist),-.78,.52)
@@ -112,22 +112,35 @@ export function crossPlan(s,power){
     p.z+=spin.lateral(u)-lead*u
     return p
   }
+  const runEnd=runs.slice()
   function runner(i,u){
-    const dest=runEnd[i],p=point(dest.x+side*.74,0,dest.z+2.27+i*.28)
-    return blend(p,dest,ease(u))
+    const dest=runs[i],p=point(dest.x+side*.74,0,dest.z+2.27+i*.28)
+    return blend(p,runEnd[i],ease(u))
   }
+  // A mistimed cross gives the marker a chance to close down a stretching
+  // runner. Read the ball after the curl window, then race to the drop.
+  // Both the adjustment and the defender's recovery are limited in metres.
+  const miss=hypot(b.x-target.x,b.z-target.z)
+  const stretch=!corner&&abs(quality.miss)>1&&miss<=min(2.12,duration*2.48)
+  const contest=stretch?at(1-(loft?.28:.63)/length):null
+  const recovery=stretch?duration*2.32*ease(miss/1.4):0
   // The same defender motion feeds both the rendered scene and contact test.
   function back(i,u){
     let q=c.backs[i]
     if(q.post)return {...q,y:0}
     if(i<2){
-      let m=runEnd[i],unmarked=(1+cos(lane(i)))*.5
+      let m=runs[i],unmarked=(1+cos(lane(i)))*.5
       let laneGap=-.23+.42*c.assist+unmarked*(c.elite?1.63:2.04+.56*c.assist)
       // Stay goal-side of the runner, step onto the ball's line.
       let offset=side*(loft?.77:1.47)
       const dz=(a.z-m.z)*(abs(offset)/max(1,abs(a.x-m.x)))
       let x=m.x+offset+side*(1-ease(u))*.87
       let z=m.z+dz-laneGap-.65*(1-ease(u))
+      if(i===receiver&&contest){
+        const close=min(1,recovery/max(.01,hypot(contest.x-x,contest.z-z)))*ease((u-.24)/.71)
+        x=mix(x,contest.x,close)
+        z=mix(z,contest.z,close)
+      }
       const jump=loft?.43*max(0,sin(PI*clamp((u-.79)/.315))):0
       return point(x,jump,z)
     }
@@ -141,7 +154,7 @@ export function crossPlan(s,power){
     const comesOut=clamp(-bend*1.75+(corner?.17:0),0,1)*(1-.24*c.assist)
     return point(mix(c.start+.62*side,clamp(target.x,-1.7,1.7)*.72+side*.46,ease(u)),0,1.1+ease(u)*(.32+4.9*comesOut))
   }
-  const bad=hypot(b.x-target.x,b.z-target.z)>1.23
+  const bad=miss>1.23
   const reach=.46+c.round*.036+(c.elite?.08:-.06*c.assist)
   function firstContact(start=1,skip=-1){
     for(let i=start;i<=160;i++){
@@ -161,8 +174,11 @@ export function crossPlan(s,power){
   let cut=firstContact()
   // The runner can only beat their own marker. Check the rest of the flight
   // from that same instant in case the keeper or another defender can cover.
-  const duelEligible=corner&&!bad&&cut?.actor===receiver&&cut.u>=.80&&
+  const duelEligible=(!bad||stretch)&&cut?.actor===receiver&&cut.u>=.80&&
     !firstContact(Math.round(cut.u*160),receiver)
+  // Move the meeting point, never the ball. The close-up and the next
+  // touch use the same location even when the runner has to change stride.
+  if(duelEligible&&!corner)runEnd[receiver]=point(b.x,0,b.z)
   if(!cut&&bad)cut={u:1,p:b,actor:null,type:abs(bias)*range<=1.23?'Too much curl':bias<0?'Short cross':'Overhit cross'}
   // Shared with the duel animation so the player's feet remain planted
   // when the camera returns to the incoming ball.
@@ -254,7 +270,7 @@ export function advancePlay(s,dt){
     if(c.wing){
       let nearest=c.pass?i===s.receiver:i===0
       const chase=(nearest?.91:.52)*ease(f)*(1-.38*c.assist)
-      // A marker trailing a won corner recovers from the runner's shoulder.
+      // A beaten marker recovers from the runner's shoulder.
       const dest=nearest&&s.pass.markerBeaten
         ? point(s.a.x+.68*c.s,0,s.a.z+.12)
         : point(s.a.x+(nearest?.16:0),0,s.a.z-(nearest?.42:2.1))

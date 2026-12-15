@@ -219,6 +219,39 @@ async function run(page) {
   assert.deepEqual(errors, [])
   console.log('PASS — stick delivery, corner duel rhythm, volley and return to season on a small phone')
 
+  // Carry along the same touchline, deliberately hit a slightly short
+  // cross, then fight for a header using only the two thumb controls.
+  await tap('#pauseTouch')
+  await menu('Digit7')
+  for(let phase=1;phase<=3;phase++){
+    const lane='#buildPanel[data-phase="'+phase+'"][data-state="choose"] #buildRoutes button:last-child.open'
+    await waitFor(lane)
+    await tap(lane)
+    await tap('#action')
+  }
+  await waitFor('#targetPanel')
+  const loft=await joystick()
+  await loft.move(0,-1)
+  await loft.end()
+  assert.match(await text('#delivery'), /near post.*header/)
+  const short=await start('#action')
+  await advance(9)
+  assert.equal(await visible('#meter.good'),false)
+  await short.end()
+  for(const beat of [1,2]){
+    await waitFor('#duelTrack.good')
+    assert.equal(await text('#duelName'),'cross duel')
+    assert.equal(await text('#duelStatus'), beat+' / 2')
+    await tap('#action')
+  }
+  await waitFor('#meter')
+  assert.equal(await text('#actLabel'),'head')
+  await hold(11)
+  await waitFor('#result')
+  await tap('#cupExit')
+  assert.equal(await text('#chance'), 'chance 02 / 05')
+  console.log('PASS — dribble down the line, recover a short manual cross and head it on touch')
+
   await tap('#pauseTouch')
   await menu('Digit7')
   await target('#stick')

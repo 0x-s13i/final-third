@@ -296,6 +296,22 @@ h2{font-size:1.72em}
   #panel.campaign .wordmark{display:none}
 }
 MOBILE_CSS
+button.menurow,button.hint{font:inherit;color:inherit;cursor:pointer;pointer-events:auto;text-shadow:inherit;text-align:left}
+button.menurow{width:100%;background:transparent;border:0;border-bottom:1px solid #fff2}
+button.menurow.active{color:var(--navy);background:var(--green)}
+button.menurow:not(.active):hover{background:#ffffff14}
+button.hint{background:transparent;border:0;padding:0}
+html:not(.touch) #hud:has(#targetPanel:not([hidden])) #hints{gap:1.1em}
+button.hint span{margin-left:.26em}
+button.hint:hover span{color:var(--green)}
+button.hint:hover kbd{border-color:var(--green)}
+.letters #flightCurl .arrow svg{display:none}
+.letters #flightCurlLeft::after{content:"A"}
+.letters #flightCurlRight::after{content:"D"}
+.letters #flightCurl .arrow::after{font:700 .94em Barlow,sans-serif}
+html:not(.touch) #field{pointer-events:auto;touch-action:none}
+html:not(.touch) #field.aiming{cursor:crosshair}
+html:not(.touch) #overlay:not([hidden]),html:not(.touch) #welcome{pointer-events:auto}
 /* The lower third follows the current ball carrier. Direction, colour and
    text identify the same three routes as the markings on the pitch. */
 #buildPanel{position:absolute;bottom:12.4vh;left:50%;width:38em;max-width:49vw;transform:translateX(-50%);text-shadow:none}
@@ -404,7 +420,7 @@ html.touch #buildPanel{bottom:var(--bottom);font-size:clamp(10px,min(1.57vw,3.17
 <button id="tryBuild" class="navAction" type="button" aria-keyshortcuts="7"><kbd>7</kbd> Build-up</button>
 <button id="learnKick" class="navAction" type="button" aria-keyshortcuts="T"><kbd>T</kbd> Tutorial</button>
 </div>
-<div class="quickGuide">Arrows to aim &nbsp; · &nbsp; Release Space in green &nbsp; · &nbsp; ← → to curl</div>
+<div class="quickGuide">Aim with mouse, WASD or arrows &nbsp; · &nbsp; Hold left click or Space</div>
 </section>
 <section id="tutorial" aria-labelledby="lessonTitle" hidden>
 <div class="lessonHead">
@@ -419,11 +435,11 @@ html.touch #buildPanel{bottom:var(--bottom);font-size:clamp(10px,min(1.57vw,3.17
 </div>
 </section>
 <section id="duel" aria-labelledby="duelTitle" hidden>
-<div class="row caption"><span>Corner duel &nbsp; / &nbsp; <span id="duelKind"></span></span><span id="duelStatus"></span></div>
+<div class="row caption"><span><span id="duelName">Corner duel</span> &nbsp; / &nbsp; <span id="duelKind"></span></span><span id="duelStatus"></span></div>
 <h2 id="duelTitle" aria-live="polite"></h2>
 <div id="duelPlay">
 <div id="duelTrack"><div id="duelSweet"></div><div id="duelCursor"></div></div>
-<div class="row"><span id="duelInstruction">Tap <kbd>SPACE</kbd> or <kbd>ENTER</kbd> in green</span> <span id="duelCue"></span></div>
+<div class="row"><span id="duelInstruction">Click or tap <kbd>SPACE</kbd> in green</span> <span id="duelCue"></span></div>
 </div>
 <div id="duelFeedback"></div>
 </section>

@@ -6,7 +6,21 @@ Manchester United are bottom with four matches left. You’re Vale, the new No. 
 
 ![The opening free kick](social-preview.jpg)
 
-Open the game on a phone or tablet in landscape, or play on a computer with a keyboard. Use a browser with WebGL 2. You can also save the built HTML and play offline. Tap the speaker or press **M** to toggle sound. The browser remembers your choice where local storage is available.
+Open the game on a phone or tablet in landscape, or play on a computer with a keyboard and optional mouse. Use a browser with WebGL 2. You can also save the built HTML and play offline. Tap the speaker or press **M** to toggle sound. The browser remembers your choice where local storage is available.
+
+## Mouse and keyboard
+
+WASD and the arrow keys work side by side. Switch between them at any time, including in menus. On a breakaway, **A / D** keep their special job of cutting past defenders. The mouse or arrows let you aim independently while you run.
+
+| Action | Controls |
+| --- | --- |
+| Aim a shot | Move the pointer over the goal. You can adjust your aim while charging. |
+| Shoot or cross | Hold the left mouse button on the pitch and release in green. Space or Enter also works. |
+| Add curl | After release, press **A / D** or **← / →**. Holding longer adds more bend. |
+| Pass or dribble | Click a lane card. You can also point at the arrow on the pitch or use **A W D**, then click the pitch. |
+| Choose a runner | Point at the runner or use **A / D**. Choose **W** for a header or **S** for a volley. |
+| Jostle | Click once in each of the two green windows. Release between clicks. |
+| Continue | Click the pitch after a result. Click **Menu** or press **Esc** to change practice or difficulty. |
 
 ## Playing on a phone
 
@@ -44,7 +58,7 @@ Choose **Build-up** on the opening screen, press **7**, or tap **Pause → Build
 
 1. **Read the runners.** In each of two or three phases, choose a lane with **← ↑ →**. On a phone, point the stick or tap a lane. White lanes are open and lime shows your selected open lane. An orange × means a defender can win the ball there.
 2. **Tap to play.** Tap **Space** or **Enter** on the keyboard, or **Pass** or **Dribble** on the phone. You can wait for a marker to move, but the pressing defender takes the ball if the clock expires. Quick moves through clear gaps earn up to 0.8 seconds of extra shooting time.
-3. **Choose the finish.** Send the striker through the middle for a breakaway, pick **Early cross** for a first-time volley, or take the other wing and deliver your own cross for a header or volley. Hold and release in green as usual when the power meter appears.
+3. **Choose the finish.** Send the striker through the middle for a breakaway, choose **Set up volley** for a teammate’s early delivery, or **Down the line** on either wing to take the cross yourself. Hold and release in green as usual when the power meter appears.
 
 Try passing right from halfway, dribbling down the wing and slipping a through ball inside to the No. 10. A retry starts the whole move again. In practice, **N** changes the starting setup and **P** returns to the match.
 
@@ -77,13 +91,13 @@ The power meter fills once. Tapping Space can leave a shot short. Holding too lo
 
 | Keys | Action |
 | --- | --- |
-| ← ↑ → during build-up | Choose a lane, then tap Space or Enter to play it |
-| ← → before release | Aim across goal or choose the runner on that side of the box |
+| A W D or ← ↑ → during build-up | Choose a lane, then tap Space or Enter to play it |
+| A D or ← → before release | Aim across goal or choose a runner. On breakaways, use arrows to aim and A D to cut |
 | ↑ ↓ or W / S | Raise or lower the shot. On a delivery, choose ↑ for a header or ↓ for a volley |
-| ← → after release | Press again to curl a shot, cross or corner while **Tap to curl** is visible |
+| A D or ← → after release | Press again to bend a shot, cross or corner while the curl meter is visible |
 | Space or Enter | Hold to charge, release to strike. Press after a result to continue |
 | A / D | Cut left or right on a breakaway |
-| Space or Enter in a corner duel | Tap once in each green zone, then charge the finish |
+| Space or Enter in a cross or corner duel | Tap once in each green zone, then charge the finish |
 | B | Pause to view the league table and fixtures or return to the match |
 | K | Switch between The Great Escape and the Cup |
 | P | Return directly to your match from practice or the tutorial |
@@ -127,16 +141,18 @@ Press a number to jump into practice. Each type has six setups, with changes to 
 
 The free kick and penalty clocks start when you first aim or charge. Breakaways, crosses and corners start immediately. Release before the clock runs out. Waiting until the last moment costs pace and accuracy.
 
-**Crosses and corners need two releases.**
+**Crosses and corners need two releases.** In Build-up, pass out wide and keep dribbling on the same flank. Choosing **Down the line** leaves the ball at your winger’s feet with the cross meter empty. **Overlap** also gives you the delivery. A pass to a teammate labelled **Set up volley** brings the ball back to your striker automatically.
 
 1. Choose a runner with **← →**, then press **↑** for a header or **↓** for a volley. Watch **Open** or **Marked** as the defenders move. Release Space in green when the lane opens. Press **←** or **→** again to curl the delivery if needed. A defender can step in or head it clear, the keeper can claim it and a poorly timed pass can miss the runner.
 2. Once the curl prompt disappears, aim at goal. You can hold **Space** as the pass approaches to start charging as soon as the finish meter appears. Release in the new green band. You can curl the finish too. On Pro in practice you get about **3.4 seconds for a header** or **3.7 seconds for a volley**. The ball keeps moving and defenders keep closing.
 
-### Beat your marker on a corner
+### Beat your marker on a cross or corner
 
-Press **6** to practice. Choose **↑** for a header or **↓** for a volley. Aim for a runner with **Marked · Duel** showing and deliver the corner in green. The ball needs to land within reach. Adding curl can change who gets there first.
+Press **4** for crosses or **6** for corners. A defender can challenge a marked runner on either delivery. A cross that falls a little short or carries just beyond the runner can also start a duel if the runner can stretch to meet it. A clean ball to an open runner goes straight to the finish.
 
-When the camera cuts to the two players, tap **Space** or **Enter** once as the white line enters the green band. The first tap holds off the defender. Wait for the line to move again and tap in the second green band to break free. Holding a key only counts once.
+For a corner, aim for **Marked · Duel**. Choose **↑** for a header or **↓** for a volley. Deliver the corner in green. The ball needs to land within reach. Adding curl can change who gets there first.
+
+When the camera cuts to the two players, click or tap **Space** or **Enter** once as the white line enters the green band. The first tap holds off the defender. Wait for the line to move again and tap in the second green band to break free. Holding a key only counts once.
 
 Win both beats and the camera returns to the box. Aim at goal, then **hold and release Space** for your header or volley. If you mistime a tap or wait too long, the marker heads the ball clear or intercepts it. Open runners go straight to the finish. Wayward corners, keeper claims, and interceptions by covering defenders skip the duel.
 
@@ -168,9 +184,11 @@ The browser tests use Puppeteer Core and an installed Chromium browser. Set CHRO
 CHROME_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:cup
 ```
 
+Run **npm run test:controls** with the same CHROME_PATH to test WASD and arrow aliases, mouse aim in both cameras, mixed controls, losing focus during a charge and winning a cross duel. The cross tests in **npm test** cover 648 combinations of level, wing, round, runner, finish and timing.
+
 Run **npm run test:buildup** with the same CHROME_PATH to score from all three routes, lose possession, retry a league attack and test pauses, replays and reloads. The unit tests exercise 756 combinations of lanes, setups and difficulty levels.
 
-Run **npm run test:mobile** with the same CHROME_PATH for the touch controls. It uses emulated phones in Chromium with independent touches, portrait and landscape changes, a guided goal, a full match, consecutive passes with a held stick, a corner duel, an interrupted charge and a reload.
+Run **npm run test:mobile** with the same CHROME_PATH for the touch controls. It uses emulated phones in Chromium with independent touches, portrait and landscape changes, a guided goal, a full match, consecutive passes with a held stick, cross and corner duels, an interrupted charge and a reload.
 
 Run **npm run test:campaign** to play through all four matches on Pro with keyboard input. It checks both outcomes of the final free kick, the table, saved match reports, switching competitions and migration of existing Cup saves. The unit tests also cover all 1,296 combinations of scores across the four matches.
 
@@ -200,7 +218,7 @@ The game needs no API keys or backend. To build for a different site, set `SITE_
 | src/buildup.js | Passing lanes, pressure, turnovers and the transition to a finish |
 | src/buildMotion.js | Running, footwork, ball flight, dribbles and interceptions |
 | src/attackView.js | Midfield tracking cameras, passing guides and player highlights |
-| src/duel.js | Timed taps, slow-motion corner flight and duel outcomes |
+| src/duel.js | Timed taps, slow-motion crosses and corners, and duel outcomes |
 | src/spin.js | Post-release curl, early flight timing and trajectory changes for shots and deliveries |
 | src/render.js | Cameras, scene animation and aiming guides |
 | src/lens.js | Depth of field and camera effects |
@@ -212,6 +230,7 @@ The game needs no API keys or backend. To build for a different site, set `SITE_
 | src/objects.js | Ball, goal frames, moving nets and contact shadows |
 | src/sound.js | Synthesized stadium ambience and effects |
 | src/page.html | Scoreboard, meters, thumb controls and keyboard interface |
+| src/desktop.js | WASD and arrow aliases, mouse input and pointer capture |
 | src/touch.js | Independent pointer capture, stick sensitivity and cancellation |
 | src/mobile.js, src/mobile.css | Phone controls, menu, orientation prompt and landscape layout |
 
